@@ -33,7 +33,8 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { storageOK = false; return false; } }
   };
   const GUEST = 'guest';
-  const DEFAULT_CAR = { body: 'racer', paint: '#ff3e3e', accent: '#ffffff', wheel: '#1d1f27', number: 7 };
+  const VERSION = 'v3';
+  const DEFAULT_CAR = { body: 'gt', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 };
   let DB = LS.get('zoomline.v1', null);
   if (!DB || !DB.profiles) DB = { current: null, profiles: {}, settings: {} };
   DB.settings = Object.assign({ mute: false, cam: 0, qual: 1 }, DB.settings || {});
@@ -134,11 +135,11 @@
 
   // ---------- tracks, bots, medals ----------
   const BOTS = [
-    ['Zara Zoom', 1.0, { body: 'wedge', paint: '#31e8ff', accent: '#16163a', wheel: '#ffffff', number: 1 }],
+    ['Zara Zoom', 1.0, { body: 'gt', pattern: 'twotone', frame: '#1a1c26', paint: '#31e8ff', accent: '#16163a', wheel: '#ffffff', number: 1 }],
     ['Captain Drift', 0.95, { body: 'racer', paint: '#7a4dff', accent: '#ffd23f', wheel: '#ffd23f', number: 22 }],
-    ['Turbo Tilly', 0.9, { body: 'classic', paint: '#ff4fa0', accent: '#ffffff', wheel: '#ffffff', number: 9 }],
+    ['Turbo Tilly', 0.9, { body: 'gt', pattern: 'side', frame: '#ffffff', paint: '#ff4fa0', accent: '#ffffff', wheel: '#ffffff', number: 9 }],
     ['Mo Mentum', 0.85, { body: 'truck', paint: '#3fd46a', accent: '#2b2d3a', wheel: '#ffd23f', number: 4 }],
-    ['Pip Piston', 0.8, { body: 'buggy', paint: '#ff8a1f', accent: '#2b2d3a', wheel: '#1d1f27', number: 12 }],
+    ['Pip Piston', 0.8, { body: 'gt', pattern: 'stripe', frame: '#1a1c26', paint: '#ff8a1f', accent: '#2b2d3a', wheel: '#1d1f27', number: 12 }],
     ['Rusty Bolt', 0.72, { body: 'classic', paint: '#8a5a35', accent: '#ffd23f', wheel: '#1d1f27', number: 88 }],
     ['Sunday Sam', 0.64, { body: 'truck', paint: '#ffd23f', accent: '#ff3e3e', wheel: '#ffffff', number: 3 }]
   ];
@@ -224,10 +225,10 @@
     if (mode === 'race' || mode === 'watch') {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (mode === 'watch' && e.code === 'Escape') { const i = race.li; toMenu(); openPre(i); return; }
-      if (e.code === 'Escape' || e.code === 'KeyP') { pauseGame(); e.preventDefault(); }
+      if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Space') { pauseGame(); e.preventDefault(); return; }
       if (mode === 'race') {
-        if (e.code === 'KeyR' && !e.repeat) respawnCar();
-        if ((e.code === 'Enter' || e.code === 'Backspace') && !e.repeat) { e.preventDefault(); startRace(race.li, race.vs, true); }
+        if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); respawnCar(); }
+        if ((e.code === 'KeyR' || e.code === 'Backspace') && !e.repeat) { e.preventDefault(); startRace(race.li, race.vs, true); }
       }
       if (e.code === 'KeyC' && !e.repeat) cycleCam();
     } else if (e.code === 'Escape') { backFromScreen(); }
@@ -242,7 +243,7 @@
       down: keys.ArrowDown || keys.KeyS || touch.down,
       left: keys.ArrowLeft || keys.KeyA || touch.left,
       right: keys.ArrowRight || keys.KeyD || touch.right,
-      hb: keys.Space || keys.ShiftLeft
+      hb: keys.ShiftLeft || keys.ShiftRight
     };
   }
   const isTouch = ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
@@ -414,19 +415,19 @@
     let ghost = null;
     if (vs === 'self') { const d = lvData(i); if (d && d.ghost) ghost = { ghost: d.ghost, car: d.car || p.car, name: 'Your best' }; }
     else if (vs && vs !== 'none') ghost = await resolveGhost(i, vs);
-    const car = SIM.newCar(L.tr, 0);
+    const car = SIM.newCar(L.tr);
     const mesh = RENDER.makeCar(p.car);
     scene.add(mesh); scene.add(mesh.userData.shadow);
     const objs = [mesh, mesh.userData.shadow];
     let gmesh = null;
     if (ghost) { gmesh = RENDER.makeCar(ghost.car, true); scene.add(gmesh); objs.push(gmesh); }
     race = {
-      li: i, L, tr: L.tr, scene, car, mesh, gmesh, ghost, vs, objs, rec: [], count: quick ? 30 : 180,
+      li: i, L, tr: L.tr, scene, car, mesh, gmesh, ghost, vs, objs, rec: [], count: 0, waiting: true,
       prev: { x: car.x, y: car.y, z: car.z, h: car.h }, paused: false, done: false, camH: car.h, banner: 0
     };
     mode = 'race';
     $('hName').textContent = L.def.name; $('pauseBtn').textContent = 'Pause';
-    $('count').textContent = ''; $('banner').textContent = ''; $('split').style.opacity = 0;
+    $('count').textContent = ''; $('banner').textContent = isTouch ? 'Tap ▲ to go' : 'Press ↑ or W to go'; $('split').style.opacity = 0;
     renderHudRight();
     placeCamera(true);
     show(null);
@@ -438,7 +439,7 @@
     const scene = levelScene(i);
     const gm = RENDER.makeCar(g.car, false);
     scene.add(gm); scene.add(gm.userData.shadow);
-    const car = SIM.newCar(L.tr, 0);
+    const car = SIM.newCar(L.tr);
     race = { li: i, L, tr: L.tr, scene, car, mesh: gm, gmesh: null, ghost: g, vs: null, objs: [gm, gm.userData.shadow], rec: [], count: 0, prev: { x: car.x, y: car.y, z: car.z, h: car.h }, paused: false, done: false, camH: car.h, watch: true, wsteps: 0 };
     mode = 'watch';
     $('hName').textContent = 'Watching ' + g.name;
@@ -457,7 +458,7 @@
     $('hR').innerHTML = rows.join('');
   }
   function respawnCar() {
-    if (mode !== 'race' || !race || race.done || race.count > 0) return;
+    if (mode !== 'race' || !race || race.done || race.waiting) return;
     SIM.respawn(race.tr, race.car);
     Object.assign(race.prev, { x: race.car.x, y: race.car.y, z: race.car.z, h: race.car.h });
     race.camH = race.car.h;
@@ -495,6 +496,11 @@
     }
     if (r.done) return;
     const c = r.car;
+    if (r.waiting) {
+      const i0 = readInput();
+      if (!(i0.up || i0.down || i0.left || i0.right)) return;
+      r.waiting = false; $('banner').textContent = ''; Sound.beep(880, 0.25, 'square', 0.06);
+    }
     Object.assign(r.prev, { x: c.x, y: c.y, z: c.z, h: c.h });
     if (c.steps % 2 === 0) SIM.ghostPush(r.rec, c);
     const inp = readInput();
@@ -559,7 +565,7 @@
   }
 
   // ---------- camera & visuals ----------
-  const CAMS = [{ d: 9, h: 3.6, l: 1.2, name: 'chase' }, { d: 15, h: 6.5, l: 1.5, name: 'far' }, { d: -0.6, h: 1.25, l: 1.2, name: 'bumper' }];
+  const CAMS = [{ d: 6.2, h: 2.3, l: 1.1, name: 'chase' }, { d: 11, h: 4.5, l: 1.4, name: 'far' }, { d: -0.6, h: 1.25, l: 1.2, name: 'bumper' }];
   function cycleCam() { DB.settings.cam = (DB.settings.cam + 1) % CAMS.length; persist(); $('bCam').textContent = 'Camera: ' + CAMS[DB.settings.cam].name; }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   let viz = { x: 0, y: 0, z: 0, h: 0 };
@@ -571,20 +577,20 @@
     const sp = Math.hypot(c.vx, c.vz);
     // camera follows travel direction when moving
     let target = c.h;
-    if (sp > 8) { const vh = Math.atan2(c.vx, c.vz); target = lerpAngle(c.h, vh, 0.5); }
-    r.camH = snap ? c.h : lerpAngle(r.camH, target, 1 - Math.exp(-(dt || 0.016) * 7));
+    if (sp > 8) { const vh = Math.atan2(c.vx, c.vz); target = lerpAngle(c.h, vh, 0.35); }
+    r.camH = snap ? c.h : lerpAngle(r.camH, target, 1 - Math.exp(-(dt || 0.016) * 9));
     const hx = Math.sin(r.camH), hz = Math.cos(r.camH);
     const want = new THREE.Vector3(viz.x - hx * C.d, viz.y + C.h, viz.z - hz * C.d);
     if (C.d < 0) { want.set(viz.x + Math.sin(viz.h) * 0.6, viz.y + C.h, viz.z + Math.cos(viz.h) * 0.6); r.camH = viz.h; }
-    if (snap || C.d < 0) camPos.copy(want); else camPos.lerp(want, 1 - Math.exp(-(dt || 0.016) * 10));
+    if (snap || C.d < 0) camPos.copy(want); else camPos.lerp(want, 1 - Math.exp(-(dt || 0.016) * 14));
     // keep camera above the road surface
     const ty = SIM.terrainHeight(r.tr, camPos.x, camPos.z);
     if (ty > -1e8 && camPos.y < ty + 1.5) camPos.y = ty + 1.5;
     camera.position.copy(camPos);
-    const lookAhead = C.d < 0 ? 20 : 4;
+    const lookAhead = C.d < 0 ? 20 : 6;
     camLook.set(viz.x + Math.sin(r.camH) * lookAhead, viz.y + C.l, viz.z + Math.cos(r.camH) * lookAhead);
     camera.lookAt(camLook);
-    const fov = 68 + Math.min(18, sp * 0.22);
+    const fov = 66 + Math.min(22, sp * 0.2);
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
   }
   function poseCar(mesh, x, y, z, h, pitch, steer, speed, dt) {
@@ -613,8 +619,9 @@
     viz.h = lerpAngle(p.h, c.h, alpha);
     const sp = Math.hypot(c.vx, c.vz);
     poseCar(r.mesh, viz.x, viz.y, viz.z, viz.h, c.pitch, c.steerVis, sp, dt);
+    if (!r.watch && c.grounded && (c.drift || 0) > 0.25) addSkid(r, viz, sp);
     if (r.gmesh && r.ghost) {
-      const o = SIM.ghostAt(r.ghost.ghost, r.count > 0 ? 0 : c.steps + alpha, {});
+      const o = SIM.ghostAt(r.ghost.ghost, r.waiting ? 0 : c.steps + alpha, {});
       poseCar(r.gmesh, o.x, o.y, o.z, o.h, 0, 0, o.done ? 0 : sp, dt);
     }
     placeCamera(false, dt);
@@ -624,6 +631,22 @@
     $('hSp').textContent = Math.round(sp * 3.6);
     if (!r.watch) $('hName').textContent = r.L.def.name + ' · CP ' + c.cp + '/' + r.tr.cps.length;
     if (!r.watch) Sound.engine(sp, !r.paused && !r.done, r.lastInp && r.lastInp.up);
+  }
+
+  // ---------- skid marks ----------
+  const skidGeo = new THREE.PlaneGeometry(0.35, 1.2);
+  const skidMat = new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.45, depthWrite: false });
+  function addSkid(r, v, sp) {
+    if (!r.skids) { r.skids = []; r.skidI = 0; }
+    for (const side of [-0.95, 0.95]) {
+      let m = r.skids[r.skidI];
+      if (!m) { m = new THREE.Mesh(skidGeo, skidMat); m.rotation.order = 'YXZ'; r.skids.push(m); r.scene.add(m); r.objs.push(m); }
+      const bx = v.x - Math.sin(v.h) * 1.4 - Math.cos(v.h) * side, bz = v.z - Math.cos(v.h) * 1.4 + Math.sin(v.h) * side;
+      m.position.set(bx, v.y + 0.1, bz); m.rotation.set(-Math.PI / 2, 0, 0); m.rotation.y = Math.atan2(r.car.vx, r.car.vz);
+      m.visible = true;
+      r.skidI = (r.skidI + 1) % 400;
+    }
+    if (Math.random() < 0.15) Sound.beep(180 + Math.random() * 60, 0.08, 'sawtooth', 0.015);
   }
 
   // ---------- menu background (attract mode) ----------
@@ -716,6 +739,9 @@
     $('gPaint').innerHTML = sw(RENDER.PAINTS, 'paint');
     $('gAccent').innerHTML = sw(RENDER.PAINTS, 'accent');
     $('gWheel').innerHTML = sw(RENDER.WHEELS, 'wheel');
+    $('gFrame').innerHTML = sw(RENDER.FRAMES, 'frame');
+    $('gPat').innerHTML = RENDER.PATTERNS.map((p) => '<button class="chip ' + ((car.pattern || 'solid') === p.id ? 'sel' : '') + '" data-pat="' + p.id + '">' + p.name + '</button>').join('');
+    $('gPat').querySelectorAll('[data-pat]').forEach((b) => b.addEventListener('click', () => setCar({ pattern: b.dataset.pat })));
     $('gNum').value = car.number === undefined ? '' : car.number;
     $('gBody').querySelectorAll('[data-b]').forEach((b) => b.addEventListener('click', () => { setCar({ body: b.dataset.b }); }));
     document.querySelectorAll('#garage [data-f]').forEach((b) => b.addEventListener('click', () => { setCar({ [b.dataset.f]: b.dataset.c }); }));
@@ -859,7 +885,7 @@
         const bots = BOTS.map(([name, k, car]) => { const r = SIM.runBot(tr, { k }); return { name, k, car, steps: r.steps, ghost: r.ghost }; });
         const t = (k) => bots.find((b) => b.k === k).steps;
         const medals = { author: t(1.0), gold: Math.round(t(0.9) * 1.03), silver: Math.round(t(0.8) * 1.1), bronze: Math.round(t(0.72) * 1.3) };
-        LEVELS.push({ id: def.id, def, tr, bots, medals });
+        LEVELS.push({ id: def.id + '-v3', def, tr, bots, medals });
         i++; next();
       }, 16);
     }
@@ -869,6 +895,7 @@
         levelScene(0);
         $('loading').style.display = 'none';
         renderWho(); updateSyncPill(); show('title');
+    $('ver').textContent = VERSION;
         requestAnimationFrame((t) => { last = t; frame(t); });
         if (!storageOK) toast('This browser is blocking saves. Use a save code to keep progress.', 5000);
         if (loggedIn()) syncNow(true);

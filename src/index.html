@@ -99,6 +99,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
 
 <div id="title" class="screen dim"><div class="box title">
   <h1>Zoomline</h1>
+  <div class="tiny" id="ver" style="margin-top:-6px"></div>
   <div class="who" id="whoLine"></div>
   <div class="row"><button class="big" id="bPlay">Play</button></div>
   <div class="row" style="margin-top:14px">
@@ -107,7 +108,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
     <button class="alt" id="bSave">Save code</button>
     <button class="alt" id="bSettings">Settings</button>
   </div>
-  <p class="tiny" style="margin-top:16px">Arrow keys or WASD to drive · Space to drift · R back to checkpoint · Enter restart · Esc pause</p>
+  <p class="tiny" style="margin-top:16px">Arrow keys or WASD to drive · Turn hard at speed to drift · R restart · Enter back to checkpoint · Space pause</p>
 </div></div>
 
 <div id="levels" class="screen dim"><div class="box" style="width:min(1100px,100%)">
@@ -154,9 +155,11 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
   <div class="col">
     <div class="row" style="justify-content:space-between"><h2>Garage</h2><button class="ghostb" id="bGarBack">Done</button></div>
     <label>Body</label><div class="chips" id="gBody"></div>
-    <label>Paint</label><div class="swatches" id="gPaint"></div>
-    <label>Stripes</label><div class="swatches" id="gAccent"></div>
-    <label>Wheels</label><div class="swatches" id="gWheel"></div>
+    <label>Primary color</label><div class="swatches" id="gPaint"></div>
+    <label>Secondary color</label><div class="swatches" id="gAccent"></div>
+    <label>Pattern</label><div class="chips" id="gPat"></div>
+    <label>Rims</label><div class="swatches" id="gWheel"></div>
+    <label>Frame</label><div class="swatches" id="gFrame"></div>
     <label for="gNum">Number</label><input id="gNum" maxlength="2" inputmode="numeric" style="width:90px">
   </div>
 </div></div>
@@ -201,7 +204,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
   <div id="count"></div>
   <div id="banner"></div>
   <div class="hud-sp"><span id="hSp">0</span> <small>km/h</small></div>
-  <div class="hud-help" id="hHelp">R checkpoint · Enter restart · C camera · Esc pause</div>
+  <div class="hud-help" id="hHelp">R restart · Enter checkpoint · C camera · Space pause</div>
 </div>
 <div id="touch">
   <div class="tb" id="tL">◀</div><div class="tb" id="tR">▶</div>

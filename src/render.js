@@ -315,7 +315,7 @@
     }
     // gates
     const gates = [];
-    scene.add(gate(tr, 4, 'start', th));
+    scene.add(gate(tr, SIM.START + 4, 'start', th));
     for (const c of tr.cps) { const gg = gate(tr, c, 'cp', th); scene.add(gg); gates.push(gg); }
     scene.add(gate(tr, tr.finish, 'finish', th));
     // boost arrows: floating chevrons
@@ -390,18 +390,20 @@
 
   // ---------- cars ----------
   const BODIES = [
-    { id: 'racer', name: 'Racer' }, { id: 'wedge', name: 'Wedge' }, { id: 'buggy', name: 'Buggy' },
+    { id: 'gt', name: 'Sports' }, { id: 'racer', name: 'Racer' }, { id: 'wedge', name: 'Wedge' }, { id: 'buggy', name: 'Buggy' },
     { id: 'truck', name: 'Monster' }, { id: 'classic', name: 'Classic' }
   ];
   const PAINTS = ['#ff3e3e', '#ff8a1f', '#ffd23f', '#3fd46a', '#18c7c2', '#2d7dff', '#7a4dff', '#ff4fa0', '#ffffff', '#2b2d3a', '#8a5a35', '#b7f34a'];
-  const WHEELS = ['#1d1f27', '#ffffff', '#ffd23f', '#ff3e3e', '#2d7dff'];
+  const WHEELS = ['#d8dbe2', '#1d1f27', '#ffffff', '#ffd23f', '#ff3e3e', '#2d7dff', '#ff8a1f'];
+  const FRAMES = ['#1a1c26', '#3a3d4a', '#ffffff', '#d8dbe2', '#ff3e3e', '#ffd23f', '#2d7dff'];
+  const PATTERNS = [{ id: 'solid', name: 'Solid' }, { id: 'stripe', name: 'Stripe' }, { id: 'twotone', name: 'Two-tone' }, { id: 'side', name: 'Side lines' }];
 
   function makeCar(design, ghost) {
-    design = Object.assign({ body: 'racer', paint: '#ff3e3e', accent: '#ffffff', wheel: '#1d1f27', number: 7 }, design || {});
+    design = Object.assign({ body: 'gt', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 }, design || {});
     const g = new T.Group();
     const mat = (c) => ghost ? new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.38, depthWrite: false })
       : new T.MeshLambertMaterial({ color: c, flatShading: true });
-    const paint = mat(design.paint), accent = mat(design.accent), dark = mat('#1a1c26'), glass = mat('#7fd3ff'),
+    const paint = mat(design.paint), accent = mat(design.accent), dark = mat(design.frame || '#1a1c26'), glass = mat('#7fd3ff'),
       wheelM = mat('#16171d'), rim = mat(design.wheel), light = mat('#fff6c2'), tail = mat('#ff3030');
     const box = (w, h, d, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
     const wheels = [];
@@ -435,7 +437,31 @@
       box(0.42, 0.12, 0.06, tail, -x, y, zb); box(0.42, 0.12, 0.06, tail, x, y, zb);
     };
     let wr = 0.42, wx = 0.98, wz = [1.4, -1.35], wy = 0.42, ww = 0.42;
-    if (b === 'racer') {
+    if (b === 'gt') {
+      const body = [[-2.25, .98, .9, .32, .82], [-1.7, 1.02, .94, .28, .86], [-0.2, 1.02, .95, .26, .8], [1.2, 1.0, .9, .26, .66], [2.0, .9, .72, .3, .5], [2.35, .75, .55, .34, .42]];
+      loft(body, paint);
+      loft([[-1.35, .78, .5, .84, 1.14], [-0.6, .84, .6, .8, 1.3], [0.45, .82, .56, .78, 1.22], [1.05, .78, .6, .66, .7]], glass);
+      loft([[-0.62, .6, .57, 1.28, 1.33], [0.38, .58, .55, 1.2, 1.25]], paint);
+      const pat = design.pattern;
+      if (pat === 'stripe') {
+        loft(body.map((q) => [q[0] + (q[0] < 0 ? -0.01 : 0.01), .3, .3, q[4] + 0.005, q[4] + 0.02]), accent);
+        loft([[-0.63, .3, .3, 1.33, 1.345], [0.39, .3, .3, 1.25, 1.265]], accent);
+      } else if (pat === 'twotone') {
+        loft(body.map((q) => [q[0] + (q[0] < 0 ? -0.01 : 0.01), q[1] + 0.015, q[1] + 0.02, q[3] - 0.01, q[3] + 0.26]), accent);
+      } else if (pat === 'side') {
+        box(0.06, 0.16, 3.9, accent, -1.02, 0.6, 0.05); box(0.06, 0.16, 3.9, accent, 1.02, 0.6, 0.05);
+        box(0.06, 0.08, 3.6, accent, -1.02, 0.45, 0.05); box(0.06, 0.08, 3.6, accent, 1.02, 0.45, 0.05);
+      }
+      // frame parts: splitter, diffuser, skirts, mirrors, ducktail
+      box(1.6, 0.08, 0.3, dark, 0, 0.3, 2.32); box(1.9, 0.18, 0.2, dark, 0, 0.33, -2.3);
+      box(0.08, 0.14, 2.4, dark, -1.04, 0.33, 0); box(0.08, 0.14, 2.4, dark, 1.04, 0.33, 0);
+      box(0.25, 0.12, 0.12, dark, -0.98, 0.95, 0.7); box(0.25, 0.12, 0.12, dark, 0.98, 0.95, 0.7);
+      box(1.85, 0.08, 0.4, dark, 0, 0.93, -2.12);
+      box(0.45, 0.1, 0.06, light, -0.55, 0.47, 2.33); box(0.45, 0.1, 0.06, light, 0.55, 0.47, 2.33);
+      box(0.55, 0.1, 0.06, tail, -0.55, 0.7, -2.27); box(0.55, 0.1, 0.06, tail, 0.55, 0.7, -2.27);
+      box(0.14, 0.14, 0.2, mat('#9aa0ad'), -0.45, 0.33, -2.42); box(0.14, 0.14, 0.2, mat('#9aa0ad'), 0.45, 0.33, -2.42);
+      wr = 0.44; wy = 0.44; wx = 1.0; wz = [1.45, -1.45]; ww = 0.4;
+    } else if (b === 'racer') {
       loft([[-2.2, .95, .85, .3, .78], [-1.4, 1.0, .9, .25, .82], [0.4, 1.0, .88, .25, .72], [1.5, .85, .6, .28, .55], [2.3, .55, .3, .32, .42]], paint);
       loft([[-1.1, .7, .42, .76, 1.16], [-0.2, .72, .45, .72, 1.18], [0.65, .66, .26, .68, .74]], glass);
       loft([[-2.21, .2, .2, .79, .8], [0.4, .2, .2, .73, .74], [1.5, .2, .18, .56, .57], [2.31, .16, .12, .43, .44]], accent);
@@ -484,8 +510,8 @@
       x.fillText(String(design.number).slice(0, 2), 32, 35);
       const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
       const dm = new T.MeshBasicMaterial({ map: tex, transparent: true });
-      const top = { racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
-      const zz = { racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
+      const top = { gt: 0.75, racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
+      const zz = { gt: 1.5, racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
       const d1 = new T.Mesh(new T.PlaneGeometry(0.9, 0.9), dm); d1.rotation.x = -Math.PI / 2; d1.position.set(0, top + 0.01, zz);
       g.add(d1);
     }
@@ -500,5 +526,5 @@
     return outer;
   }
 
-  root.RENDER = { THEMES, buildLevel, makeCar, BODIES, PAINTS, WHEELS };
+  root.RENDER = { THEMES, buildLevel, makeCar, BODIES, PAINTS, WHEELS, FRAMES, PATTERNS };
 })(this);

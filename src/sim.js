@@ -83,14 +83,15 @@
     let x = 0, z = 0, y = 0, h = 0;
     const push = (f) => { px.push(x); py.push(y); pz.push(z); hd.push(h); fl.push(f); };
     push(0);
-    for (const c of def.cmds) {
+    for (const c of [['S', 17]].concat(def.cmds)) {
       const kind = c[0];
       const o = (kind === 'S' ? c[2] : c[3]) || {};
       const f = (o.gap ? F_GAP : 0) | (o.boost ? F_BOOST : 0) | (o.ice ? F_ICE : 0) | (o.ramp ? F_RAMP : 0);
       const y0 = y, y1 = o.y !== undefined ? o.y : y;
       let len, rad = 0, sign = 0;
-      if (kind === 'S') len = c[1];
-      else { rad = c[2]; len = Math.abs(c[1]) * Math.PI / 180 * rad; sign = kind === 'L' ? 1 : -1; }
+      const SC = def.scale || 1.5;
+      if (kind === 'S') len = c[1] * SC;
+      else { rad = c[2] * SC; len = Math.abs(c[1]) * Math.PI / 180 * rad; sign = kind === 'L' ? 1 : -1; }
       const n = Math.max(1, Math.round(len));
       const step = len / n;
       for (let i = 1; i <= n; i++) {
@@ -251,14 +252,15 @@
 
   // ---------- car physics ----------
   const SURF = {
-    road: { acc: 28, max: 54, grip: 9 },
-    boost: { acc: 60, max: 68, grip: 9 },
-    ice: { acc: 18, max: 52, grip: 2.2 },
+    road: { acc: 34, max: 80, grip: 9 },
+    boost: { acc: 70, max: 100, grip: 9 },
+    ice: { acc: 22, max: 76, grip: 4.2 },
     grass: { acc: 14, max: 18, grip: 6 }
   };
 
+  const START = 26;
   function newCar(tr, idx) {
-    idx = idx || 0;
+    idx = idx || START;
     return {
       x: tr.px[idx], y: tr.py[idx], z: tr.pz[idx], h: tr.hd[idx], vx: 0, vz: 0, vy: 0,
       idx, grounded: true, surf: 'road', cp: 0, steps: 0, finished: false, lastCp: idx, lat: 0,
@@ -278,41 +280,43 @@
     let h = car.h;
     const S = SURF[car.surf] || SURF.road;
     const steer = clamp((inp.right ? 1 : 0) - (inp.left ? 1 : 0) + (inp.steer || 0), -1, 1);
-    car.steerVis += (steer - car.steerVis) * 0.25;
-    // arcade model: speed is a scalar along the travel direction; travel direction
-    // swings toward the nose at a grip rate. Sliding (drifting) costs no speed.
+    car.steerVis += (steer - car.steerVis) * 0.3;
+    // Arcade model: speed is a scalar along the travel direction. The travel direction
+    // chases the nose. When the slip angle gets big (hard turn at speed) the tyres let go
+    // and the car slides sideways: a drift that keeps almost all of its speed.
     let sp = Math.hypot(car.vx, car.vz);
     let va = sp > 0.05 ? Math.atan2(car.vx, car.vz) : h;
-    let fwdDot = Math.cos(va - h);
-    let s = fwdDot >= -0.2 ? sp : -sp; // reversing when travelling backwards
+    let s = Math.cos(va - h) >= -0.2 ? sp : -sp;
     if (s < 0) va = h + Math.PI;
-    const drifting = !!inp.hb;
     if (car.grounded) {
       if (inp.up) {
-        if (s < S.max) s += S.acc * DT * (1 - 0.6 * Math.max(0, s) / S.max);
-        else s -= 10 * DT;
+        if (s < S.max) s += S.acc * DT * (1 - 0.75 * Math.max(0, s) / S.max);
+        else s -= 8 * DT;
       } else if (!inp.down) {
-        if (s > S.max) s -= 10 * DT;
-        s -= Math.sign(s) * Math.min(Math.abs(s), (2 + 0.001 * s * s) * DT);
+        if (s > S.max) s -= 8 * DT;
+        s -= Math.sign(s) * Math.min(Math.abs(s), (3 + 0.0008 * s * s) * DT);
       }
       if (inp.down) {
-        if (s > 0.5) s -= 42 * DT; else s = Math.max(-14, s - 16 * DT);
+        if (s > 0.5) s -= 55 * DT; else s = Math.max(-16, s - 20 * DT);
       }
-      if (car.surf === 'boost' && s < S.max) s += 20 * DT;
+      if (car.surf === 'boost' && s < S.max) s += 25 * DT;
       const as = Math.abs(s);
-      const turn = (drifting ? 2.9 : 2.3) * clamp(as / 6, 0, 1) * (1 - 0.25 * Math.min(1, as / 60));
+      const turn = 2.9 * clamp(as / 5, 0, 1) * (1 - 0.45 * Math.min(1, as / 85)) * (inp.hb ? 1.25 : 1);
       h -= steer * turn * DT * (s >= 0 ? 1 : -1);
-      // travel direction follows the nose
       const target = s >= 0 ? h : h + Math.PI;
       let d = target - va;
       while (d > Math.PI) d -= 2 * Math.PI;
       while (d < -Math.PI) d += 2 * Math.PI;
-      const g = drifting ? 2.6 : S.grip;
+      // tyre saturation: big slip at speed -> slide
+      const slipping = Math.abs(d) > 0.16 && as > 25;
+      let g = slipping ? S.grip * 0.4 : S.grip;
+      if (inp.hb) g = Math.min(g, 2.2);
       va += d * (1 - Math.exp(-g * DT));
-      // tiny scrub so long slides are not free forever
-      s -= Math.sign(s) * Math.abs(Math.sin(d)) * 1.5 * DT;
+      car.drift = slipping ? Math.min(1, Math.abs(d) * 3) : 0;
+      s -= Math.sign(s) * Math.abs(Math.sin(d)) * 2.5 * DT; // tiny scrub
     } else {
-      h -= steer * 1.4 * DT;
+      h -= steer * 1.6 * DT;
+      car.drift = 0;
     }
     const mag = Math.abs(s);
     car.vx = Math.sin(va) * mag; car.vz = Math.cos(va) * mag;
@@ -391,7 +395,7 @@
     const steer = clamp(-da * 3.2, -1, 1);
     // target speed from upcoming curvature
     let vmax = 80;
-    const horizon = Math.round(10 + sp * 1.6);
+    const horizon = Math.round(10 + sp * 1.9);
     const grip = skill.grip || 1;
     for (let k = 4; k < horizon; k += 3) {
       const i = Math.min(tr.N - 2, car.idx + k);
@@ -402,23 +406,23 @@
       // max speed where our turn rate allows radius R
       let v = 60;
       for (let t = 0; t < 12; t++) {
-        const turn = 2.3 * (1 - 0.25 * Math.min(1, v / 60));
-        v = Math.min(70, R * turn * 0.8 * grip);
+        const turn = 2.9 * (1 - 0.45 * Math.min(1, v / 85));
+        v = Math.min(100, R * Math.min(turn, 1.3) * 0.85 * grip);
       }
-      const ice = tr.fl[i] & F_ICE ? 0.62 : 1;
+      const ice = tr.fl[i] & F_ICE ? 0.48 : 1;
       v *= ice * skill.k;
       // braking distance
       const dist = k;
-      const allowed = Math.sqrt(v * v + 2 * 34 * dist);
+      const allowed = Math.sqrt(v * v + 2 * 45 * dist);
       vmax = Math.min(vmax, allowed);
     }
-    const cap = 56 * Math.sqrt(skill.k);
+    const cap = 82 * Math.sqrt(skill.k);
     const inp = { steer, up: sp < Math.min(vmax, cap), down: sp > vmax + 2.5 };
     return inp;
   }
 
   function runBot(tr, skill, maxSteps) {
-    const car = newCar(tr, 0);
+    const car = newCar(tr);
     const ghost = [];
     maxSteps = maxSteps || 60 * 240;
     let falls = 0;
@@ -455,7 +459,7 @@
     return out;
   }
 
-  const api = { DT, TRACKS, buildTrack, newCar, step, respawn, botInput, runBot, ghostPush, ghostAt,
+  const api = { START, DT, TRACKS, buildTrack, newCar, step, respawn, botInput, runBot, ghostPush, ghostAt,
     terrainHeight, gridSample, rng, F_GAP, F_BOOST, F_ICE, nearestGlobal, roadInfo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SIM = api;
