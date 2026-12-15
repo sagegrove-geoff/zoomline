@@ -421,7 +421,7 @@
     let gmesh = null;
     if (ghost) { gmesh = RENDER.makeCar(ghost.car, true); scene.add(gmesh); objs.push(gmesh); }
     race = {
-      li: i, L, tr: L.tr, scene, car, mesh, gmesh, ghost, vs, objs, rec: [], count: quick ? 60 : 180,
+      li: i, L, tr: L.tr, scene, car, mesh, gmesh, ghost, vs, objs, rec: [], count: quick ? 30 : 180,
       prev: { x: car.x, y: car.y, z: car.z, h: car.h }, paused: false, done: false, camH: car.h, banner: 0
     };
     mode = 'race';
@@ -484,7 +484,7 @@
     if (r.count > 0) {
       r.count--;
       const sec = Math.ceil(r.count / 60);
-      const txt = r.count === 0 ? 'GO!' : (r.count > 120 ? '3' : r.count > 60 ? '2' : '1');
+      const txt = r.count === 0 ? 'GO!' : (r.count > 120 ? '3' : r.count > 60 ? '2' : r.count > 30 || r.quickStart === false ? '1' : 'Ready');
       if ($('count').textContent !== txt) {
         $('count').textContent = txt;
         Sound.beep(r.count === 0 ? 880 : 440, r.count === 0 ? 0.4 : 0.15, 'square', 0.07);

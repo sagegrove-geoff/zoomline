@@ -155,7 +155,7 @@
     };
   }
   function buildTerrain(tr) {
-    if (tr.def.noGround) { tr.grid = null; return; }
+    tr.grid = null; return; // every track floats; ground is scenery only
     const M = 160, cell = 6;
     const b = tr.bounds;
     const gx0 = Math.floor((b.minx - M) / cell) * cell, gz0 = Math.floor((b.minz - M) / cell) * cell;
@@ -251,9 +251,9 @@
 
   // ---------- car physics ----------
   const SURF = {
-    road: { acc: 26, max: 52, grip: 10 },
-    boost: { acc: 60, max: 66, grip: 10 },
-    ice: { acc: 16, max: 50, grip: 2.6 },
+    road: { acc: 28, max: 54, grip: 9 },
+    boost: { acc: 60, max: 68, grip: 9 },
+    ice: { acc: 18, max: 52, grip: 2.2 },
     grass: { acc: 14, max: 18, grip: 6 }
   };
 
@@ -276,45 +276,46 @@
     if (car.finished) return;
     car.steps++;
     let h = car.h;
-    let fx = Math.sin(h), fz = Math.cos(h);
-    let rx = -Math.cos(h), rz = Math.sin(h);
-    let vF = car.vx * fx + car.vz * fz;
     const S = SURF[car.surf] || SURF.road;
     const steer = clamp((inp.right ? 1 : 0) - (inp.left ? 1 : 0) + (inp.steer || 0), -1, 1);
     car.steerVis += (steer - car.steerVis) * 0.25;
+    // arcade model: speed is a scalar along the travel direction; travel direction
+    // swings toward the nose at a grip rate. Sliding (drifting) costs no speed.
+    let sp = Math.hypot(car.vx, car.vz);
+    let va = sp > 0.05 ? Math.atan2(car.vx, car.vz) : h;
+    let fwdDot = Math.cos(va - h);
+    let s = fwdDot >= -0.2 ? sp : -sp; // reversing when travelling backwards
+    if (s < 0) va = h + Math.PI;
+    const drifting = !!inp.hb;
     if (car.grounded) {
       if (inp.up) {
-        if (vF < S.max) vF += S.acc * DT * (1 - 0.55 * Math.max(0, vF) / S.max);
-        else vF -= 12 * DT;
+        if (s < S.max) s += S.acc * DT * (1 - 0.6 * Math.max(0, s) / S.max);
+        else s -= 10 * DT;
       } else if (!inp.down) {
-        if (vF > S.max) vF -= 12 * DT;
-        vF -= Math.sign(vF) * Math.min(Math.abs(vF), (2.5 + 0.0015 * vF * vF) * DT * 1);
+        if (s > S.max) s -= 10 * DT;
+        s -= Math.sign(s) * Math.min(Math.abs(s), (2 + 0.001 * s * s) * DT);
       }
       if (inp.down) {
-        if (vF > 0.5) vF -= 40 * DT; else vF = Math.max(-12, vF - 14 * DT);
+        if (s > 0.5) s -= 42 * DT; else s = Math.max(-14, s - 16 * DT);
       }
-      if (car.surf === 'boost' && vF < S.max) vF += 20 * DT;
-      const sv = Math.abs(vF);
-      const turn = 2.5 * clamp(sv / 7, 0, 1) * (1 - 0.42 * Math.min(1, sv / 60));
-      h -= steer * turn * DT * (vF >= 0 ? 1 : -1) * (inp.hb ? 1.35 : 1);
+      if (car.surf === 'boost' && s < S.max) s += 20 * DT;
+      const as = Math.abs(s);
+      const turn = (drifting ? 2.9 : 2.3) * clamp(as / 6, 0, 1) * (1 - 0.25 * Math.min(1, as / 60));
+      h -= steer * turn * DT * (s >= 0 ? 1 : -1);
+      // travel direction follows the nose
+      const target = s >= 0 ? h : h + Math.PI;
+      let d = target - va;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      const g = drifting ? 2.6 : S.grip;
+      va += d * (1 - Math.exp(-g * DT));
+      // tiny scrub so long slides are not free forever
+      s -= Math.sign(s) * Math.abs(Math.sin(d)) * 1.5 * DT;
     } else {
-      h -= steer * 1.2 * DT;
+      h -= steer * 1.4 * DT;
     }
-    // rebuild velocity: keep world velocity, decompose in new frame
-    let vR = car.vx * rx + car.vz * rz;
-    const vFold = car.vx * fx + car.vz * fz;
-    const dvF = vF - vFold;
-    fx = Math.sin(h); fz = Math.cos(h); rx = -Math.cos(h); rz = Math.sin(h);
-    let nF = car.vx * fx + car.vz * fz + dvF;
-    let nR = car.vx * rx + car.vz * rz;
-    if (car.grounded) {
-      const g = inp.hb ? 1.4 : S.grip;
-      const keep = Math.exp(-g * DT);
-      const lost = Math.abs(nR) * (1 - keep);
-      nR *= keep;
-      nF += Math.sign(nF) * lost * 0.35; // some lateral energy carried forward
-    }
-    car.vx = fx * nF + rx * nR; car.vz = fz * nF + rz * nR;
+    const mag = Math.abs(s);
+    car.vx = Math.sin(va) * mag; car.vz = Math.cos(va) * mag;
     car.h = h;
     const ox = car.x, oz = car.z;
     car.x += car.vx * DT; car.z += car.vz * DT;
@@ -328,7 +329,7 @@
     car.lat = ri.lat;
     const fl = tr.fl[idx];
     let ground, surf;
-    const onRoad = Math.abs(ri.lat) <= tr.hw + 0.4 && !(fl & F_GAP) && ri.ry <= car.y + 1.6;
+    const onRoad = Math.abs(ri.lat) <= tr.hw + 1.3 && !(fl & F_GAP) && ri.ry <= car.y + 1.6;
     if (onRoad) {
       ground = ri.ry;
       surf = fl & F_BOOST ? 'boost' : fl & F_ICE ? 'ice' : 'road';
@@ -357,12 +358,12 @@
       car.grounded = false;
     }
     // visuals
-    const sp = Math.hypot(car.vx, car.vz) + 0.1;
-    car.pitch += (Math.atan2(car.vy, sp) * (car.grounded ? 1 : 0.6) - car.pitch) * 0.2;
+    const spv = Math.hypot(car.vx, car.vz) + 0.1;
+    car.pitch += (Math.atan2(car.vy, spv) * (car.grounded ? 1 : 0.6) - car.pitch) * 0.2;
 
     // falling out
     const floor = tr.grid ? -12 + Math.min(0, tr.bounds.miny) : tr.bounds.miny - 30;
-    if (car.y < floor || Math.abs(ri.lat) > 170) { respawn(tr, car); car.fallen = true; car.falls = (car.falls || 0) + 1; return; }
+    if (car.y < floor || car.y < ri.ry - 7 || Math.abs(ri.lat) > 170) { respawn(tr, car); car.fallen = true; car.falls = (car.falls || 0) + 1; return; }
 
     // checkpoints
     if (car.cp < tr.cps.length) {
@@ -401,8 +402,8 @@
       // max speed where our turn rate allows radius R
       let v = 60;
       for (let t = 0; t < 12; t++) {
-        const turn = 2.5 * (1 - 0.42 * Math.min(1, v / 60));
-        v = Math.min(60, R * turn * 0.78 * grip);
+        const turn = 2.3 * (1 - 0.25 * Math.min(1, v / 60));
+        v = Math.min(70, R * turn * 0.8 * grip);
       }
       const ice = tr.fl[i] & F_ICE ? 0.62 : 1;
       v *= ice * skill.k;
@@ -411,7 +412,8 @@
       const allowed = Math.sqrt(v * v + 2 * 34 * dist);
       vmax = Math.min(vmax, allowed);
     }
-    const inp = { steer, up: sp < vmax, down: sp > vmax + 2.5 };
+    const cap = 56 * Math.sqrt(skill.k);
+    const inp = { steer, up: sp < Math.min(vmax, cap), down: sp > vmax + 2.5 };
     return inp;
   }
 

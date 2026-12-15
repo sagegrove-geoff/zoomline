@@ -285,34 +285,32 @@
     sun.position.set(80, 140, 40); scene.add(sun);
     const r = SIM.rng(tr.def.seed * 7 + 1);
     scene.add(buildRoad(tr, th));
-    if (tr.grid) scene.add(buildTerrain(tr, th, r));
-    // pillars under raised road / for pits water
-    const pillarM = lam(th.under);
-    for (let i = 0; i < tr.N; i += 14) {
-      if (tr.fl[i] & SIM.F_GAP) continue;
-      const base = tr.grid ? SIM.terrainHeight(tr, tr.px[i], tr.pz[i]) : tr.py[i] - 30;
-      const hgt = tr.py[i] - 1.4 - base;
-      if (hgt > 2.5) {
-        const p = new T.Mesh(new T.BoxGeometry(3, hgt, 3), pillarM);
-        p.position.set(tr.px[i], base + hgt / 2, tr.pz[i]); p.rotation.y = tr.hd[i];
-        if (!tr.grid) { p.material = lam(th.under, { transparent: true, opacity: 0.0 }); continue; }
-        scene.add(p);
+    // flat themed ground far below the floating track (scenery only, not driveable)
+    const groundY = tr.bounds.miny - 16;
+    scene.userData.groundY = groundY;
+    const hasGround = tr.def.theme !== 'sky';
+    if (hasGround) {
+      const gw = tr.bounds.maxx - tr.bounds.minx + 900, gd = tr.bounds.maxz - tr.bounds.minz + 900;
+      const geo = new T.PlaneGeometry(gw, gd, Math.ceil(gw / 24), Math.ceil(gd / 24));
+      const cols = [], gc = th.ground.map(col), pos = geo.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const c = gc[Math.floor(r() * gc.length)];
+        cols.push(c.r, c.g, c.b);
+        pos.setZ(k, (r() - 0.5) * 1.2);
       }
-    }
-    // pit fill (water / void)
-    if (tr.grid) {
-      for (let i = 0; i < tr.N; i++) {
-        if ((tr.fl[i] & SIM.F_GAP) && !(tr.fl[i - 1] & SIM.F_GAP)) {
-          let j = i; while (j < tr.N && (tr.fl[j] & SIM.F_GAP)) j++;
-          const mid = Math.floor((i + j) / 2);
-          const len = j - i + 40;
-          const water = new T.Mesh(new T.PlaneGeometry(tr.hw * 2 + 40, len),
-            new T.MeshLambertMaterial({ color: th.pit, emissive: th.pit, emissiveIntensity: 0.25 }));
-          water.rotation.x = -Math.PI / 2; water.rotation.z = tr.hd[mid];
-          const base = Math.min(tr.py[i - 1], tr.py[j]);
-          water.position.set(tr.px[mid], Math.min(base, 0) - 9, tr.pz[mid]);
-          scene.add(water);
-        }
+      geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
+      geo.computeVertexNormals();
+      const ground = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set((tr.bounds.minx + tr.bounds.maxx) / 2, groundY, (tr.bounds.minz + tr.bounds.maxz) / 2);
+      scene.add(ground);
+      const pillarM = lam(th.under);
+      for (let i = 6; i < tr.N; i += 18) {
+        if (tr.fl[i] & SIM.F_GAP) continue;
+        const hgt = tr.py[i] - 1.4 - groundY;
+        const p = new T.Mesh(new T.BoxGeometry(2.6, hgt, 2.6), pillarM);
+        p.position.set(tr.px[i], groundY + hgt / 2, tr.pz[i]); p.rotation.y = tr.hd[i];
+        scene.add(p);
       }
     }
     // gates
@@ -336,20 +334,19 @@
     // scenery
     const theme = tr.def.theme;
     const b = tr.bounds;
+    const dist = (x, z) => {
+      let best = 1e12;
+      for (let i = 0; i < tr.N; i += 3) { const dx = tr.px[i] - x, dz = tr.pz[i] - z, d = dx * dx + dz * dz; if (d < best) best = d; }
+      return Math.sqrt(best);
+    };
     const place = (count, make, minD, maxD) => {
       let tries = 0, n = 0;
       while (n < count && tries < count * 20) {
         tries++;
         const x = b.minx - 150 + r() * (b.maxx - b.minx + 300), z = b.minz - 150 + r() * (b.maxz - b.minz + 300);
-        let d = 999, y = 0;
-        if (tr.grid) {
-          d = SIM.gridSample(tr.grid, tr.grid.D, x, z); if (d === null) continue;
-          y = SIM.terrainHeight(tr, x, z);
-          const fx = Math.round((x - tr.grid.x0) / tr.grid.cell), fz = Math.round((z - tr.grid.z0) / tr.grid.cell);
-          if (tr.grid.P[fz * tr.grid.nx + fx]) continue;
-        }
+        const d = dist(x, z);
         if (d < minD || d > maxD) continue;
-        const o = make(); o.position.set(x, y, z); o.rotation.y = r() * 6; scene.add(o); n++;
+        const o = make(); o.position.set(x, groundY, z); o.rotation.y = r() * 6; scene.add(o); n++;
       }
     };
     const hw = tr.hw;
@@ -366,13 +363,6 @@
       place(40, () => rock(r, 0xaab8cc), hw + 6, 200);
     } else if (theme === 'city') {
       place(170, () => building(r), hw + 14, 260);
-      for (let i = 10; i < tr.N; i += 30) {
-        if (tr.fl[i] & SIM.F_GAP) continue;
-        for (const s of [-1, 1]) {
-          const l = streetLight(); const h = tr.hd[i], off = s * (hw + 4);
-          l.position.set(tr.px[i] - Math.cos(h) * off, tr.py[i], tr.pz[i] + Math.sin(h) * off); scene.add(l);
-        }
-      }
       // stars
       const sg = new T.BufferGeometry(); const sp = [];
       for (let k = 0; k < 500; k++) { const a = r() * 6.28, e = 0.15 + r() * 1.2, R = 900; sp.push(Math.cos(a) * Math.cos(e) * R, Math.sin(e) * R, Math.sin(a) * Math.cos(e) * R); }
@@ -422,56 +412,69 @@
       wg.position.set(x, y, z); g.add(wg); wheels.push(wg);
     };
     const b = design.body;
-    if (b === 'racer') {
-      box(2.0, 0.5, 4.3, paint, 0, 0.55, 0);
-      box(1.3, 0.45, 1.6, glass, 0, 0.98, -0.2);
-      box(1.9, 0.12, 0.8, accent, 0, 1.25, -1.95); box(0.15, 0.5, 0.3, dark, -0.7, 1.0, -1.95); box(0.15, 0.5, 0.3, dark, 0.7, 1.0, -1.95);
-      box(0.5, 0.52, 4.32, accent, 0, 0.56, 0);
-      box(2.1, 0.2, 0.5, dark, 0, 0.35, 2.15);
-      box(0.4, 0.15, 0.1, light, -0.6, 0.62, 2.16); box(0.4, 0.15, 0.1, light, 0.6, 0.62, 2.16);
-      box(0.4, 0.15, 0.1, tail, -0.6, 0.62, -2.16); box(0.4, 0.15, 0.1, tail, 0.6, 0.62, -2.16);
-      for (const [x, z] of [[-1.05, 1.35], [1.05, 1.35], [-1.05, -1.35], [1.05, -1.35]]) wheel(x, 0.42, z, 0.42, 0.45);
-    } else if (b === 'wedge') {
+    const loft = (secs, m) => { // each section: [z, halfWidthBottom, halfWidthTop, yBottom, yTop]
+      const pos = [];
+      const P = (sc, i) => [[-sc[1], sc[3], sc[0]], [sc[1], sc[3], sc[0]], [sc[2], sc[4], sc[0]], [-sc[2], sc[4], sc[0]]][i];
+      const q = (A, B, C, D) => pos.push(...A, ...B, ...C, ...A, ...C, ...D);
+      for (let k = 0; k < secs.length - 1; k++) for (let i = 0; i < 4; i++)
+        q(P(secs[k], i), P(secs[k], (i + 1) % 4), P(secs[k + 1], (i + 1) % 4), P(secs[k + 1], i));
+      for (const sc of [secs[0], secs[secs.length - 1]]) q(P(sc, 0), P(sc, 1), P(sc, 2), P(sc, 3));
       const geo = new T.BufferGeometry();
-      const v = [ // wedge prism
-        -1, 0.3, 2.3, 1, 0.3, 2.3, -1, 0.3, -2.1, 1, 0.3, -2.1, -1, 1.15, -2.1, 1, 1.15, -2.1, -0.9, 0.45, 2.3, 0.9, 0.45, 2.3];
-      const idx = [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 6, 4, 7, 7, 4, 5, 0, 6, 1, 1, 6, 7, 0, 2, 4, 0, 4, 6, 1, 7, 5, 1, 5, 3];
-      geo.setAttribute('position', new T.Float32BufferAttribute(v, 3)); geo.setIndex(idx);
-      const ng = geo.toNonIndexed(); ng.computeVertexNormals();
-      const m = new T.Mesh(ng, paint); m.material.side = T.DoubleSide; g.add(m);
-      box(1.1, 0.3, 1.2, glass, 0, 1.0, -0.9);
-      box(2.1, 0.1, 0.3, accent, 0, 0.5, 2.1);
-      box(2.2, 0.1, 0.6, accent, 0, 1.3, -2.0);
-      box(0.6, 0.12, 0.1, light, -0.55, 0.42, 2.33); box(0.6, 0.12, 0.1, light, 0.55, 0.42, 2.33);
-      box(1.8, 0.15, 0.1, tail, 0, 0.9, -2.12);
-      for (const [x, z] of [[-1.05, 1.4], [1.05, 1.4], [-1.05, -1.3], [1.05, -1.3]]) wheel(x, 0.42, z, 0.42, 0.42);
+      geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      geo.computeVertexNormals();
+      const mm = m.clone(); mm.side = T.DoubleSide;
+      const mesh = new T.Mesh(geo, mm); g.add(mesh); return mesh;
+    };
+    const spoiler = (z, y, w) => {
+      box(w, 0.1, 0.55, accent, 0, y, z);
+      box(0.12, y - 0.6, 0.25, dark, -w * 0.32, (y + 0.6) / 2, z + 0.05); box(0.12, y - 0.6, 0.25, dark, w * 0.32, (y + 0.6) / 2, z + 0.05);
+      box(0.08, 0.35, 0.6, accent, -w / 2, y + 0.08, z); box(0.08, 0.35, 0.6, accent, w / 2, y + 0.08, z);
+    };
+    const lights = (zf, zb, y, x) => {
+      box(0.42, 0.12, 0.06, light, -x, y, zf); box(0.42, 0.12, 0.06, light, x, y, zf);
+      box(0.42, 0.12, 0.06, tail, -x, y, zb); box(0.42, 0.12, 0.06, tail, x, y, zb);
+    };
+    let wr = 0.42, wx = 0.98, wz = [1.4, -1.35], wy = 0.42, ww = 0.42;
+    if (b === 'racer') {
+      loft([[-2.2, .95, .85, .3, .78], [-1.4, 1.0, .9, .25, .82], [0.4, 1.0, .88, .25, .72], [1.5, .85, .6, .28, .55], [2.3, .55, .3, .32, .42]], paint);
+      loft([[-1.1, .7, .42, .76, 1.16], [-0.2, .72, .45, .72, 1.18], [0.65, .66, .26, .68, .74]], glass);
+      loft([[-2.21, .2, .2, .79, .8], [0.4, .2, .2, .73, .74], [1.5, .2, .18, .56, .57], [2.31, .16, .12, .43, .44]], accent);
+      spoiler(-2.0, 1.2, 2.0); lights(2.31, -2.21, 0.4, 0.3);
+      box(0.08, 0.16, 3.0, accent, -1.0, 0.36, 0); box(0.08, 0.16, 3.0, accent, 1.0, 0.36, 0);
+    } else if (b === 'wedge') {
+      loft([[-2.2, 1.0, .9, .3, .95], [-1.0, 1.05, .92, .25, .95], [0.6, 1.0, .8, .25, .6], [2.3, .8, .5, .28, .34]], paint);
+      loft([[-1.3, .7, .36, .93, 1.22], [-0.3, .72, .42, .88, 1.24], [0.7, .64, .3, .6, .64]], glass);
+      box(2.12, 0.1, 0.12, accent, 0, 0.36, 2.25); box(2.0, 0.12, 0.08, tail, 0, 0.78, -2.21);
+      box(0.08, 0.25, 3.6, accent, -1.04, 0.45, 0); box(0.08, 0.25, 3.6, accent, 1.04, 0.45, 0);
+      box(0.5, 0.1, 0.06, light, -0.55, 0.36, 2.31); box(0.5, 0.1, 0.06, light, 0.55, 0.36, 2.31);
+      wx = 1.02;
     } else if (b === 'buggy') {
-      box(1.4, 0.35, 3.4, paint, 0, 0.75, 0);
-      box(1.2, 0.3, 1.0, accent, 0, 1.0, 1.2);
-      for (const x of [-0.6, 0.6]) { box(0.12, 1.1, 0.12, dark, x, 1.45, -0.4); box(0.12, 0.12, 1.4, dark, x, 2.0, -0.1); box(0.12, 1.1, 0.12, dark, x, 1.45, 0.6); }
-      box(1.32, 0.12, 0.12, dark, 0, 2.0, -0.8); box(1.32, 0.12, 0.12, dark, 0, 2.0, 0.6);
-      box(0.7, 0.6, 0.7, mat('#444'), 0, 1.15, -1.3);
-      box(0.3, 0.15, 0.1, light, -0.4, 0.85, 1.72); box(0.3, 0.15, 0.1, light, 0.4, 0.85, 1.72);
-      for (const [x, z] of [[-1.15, 1.25], [1.15, 1.25], [-1.2, -1.25], [1.2, -1.25]]) wheel(x, 0.6, z, 0.6, 0.6);
+      loft([[-1.7, .72, .6, .55, 1.0], [0.9, .75, .55, .5, .92], [1.8, .5, .3, .6, .72]], paint);
+      loft([[-1.5, .55, .5, .99, 1.12], [0.2, .55, .5, .93, 1.06]], accent);
+      for (const x of [-0.6, 0.6]) { box(0.12, 1.1, 0.12, dark, x, 1.5, -0.5); box(0.12, 0.12, 1.4, dark, x, 2.05, -0.2); box(0.12, 1.15, 0.12, dark, x, 1.5, 0.5); }
+      box(1.32, 0.12, 0.12, dark, 0, 2.05, -0.9); box(1.32, 0.12, 0.12, dark, 0, 2.05, 0.5);
+      box(0.7, 0.5, 0.7, mat('#555'), 0, 1.2, -1.35);
+      lights(1.82, -1.72, 0.75, 0.3);
+      wr = 0.62; wy = 0.62; wx = 1.15; wz = [1.25, -1.25]; ww = 0.6;
     } else if (b === 'truck') {
-      box(2.1, 0.8, 4.0, paint, 0, 1.6, 0);
-      box(1.9, 0.75, 1.8, paint, 0, 2.35, -0.2);
-      box(1.92, 0.5, 1.4, glass, 0, 2.4, -0.15);
-      box(2.2, 0.25, 4.1, accent, 0, 1.25, 0);
-      box(1.0, 0.2, 0.15, light, 0, 2.8, 0.7);
-      box(0.5, 0.25, 0.1, light, -0.65, 1.7, 2.02); box(0.5, 0.25, 0.1, light, 0.65, 1.7, 2.02);
-      box(0.5, 0.25, 0.1, tail, -0.65, 1.7, -2.02); box(0.5, 0.25, 0.1, tail, 0.65, 1.7, -2.02);
-      for (const [x, z] of [[-1.2, 1.35], [1.2, 1.35], [-1.2, -1.35], [1.2, -1.35]]) wheel(x, 0.85, z, 0.85, 0.75);
+      loft([[-2.1, 1.05, 1.0, .95, 1.7], [1.3, 1.05, 1.0, .95, 1.7], [2.15, 1.0, .85, 1.0, 1.5]], paint);
+      loft([[-0.7, .95, .78, 1.69, 2.45], [0.5, .95, .78, 1.69, 2.42], [1.05, .92, .74, 1.69, 1.75]], glass);
+      loft([[-0.75, .97, .8, 2.3, 2.5], [0.5, .97, .8, 2.28, 2.46]], paint);
+      box(2.2, 0.22, 4.3, accent, 0, 1.0, 0);
+      box(1.0, 0.18, 0.18, light, 0, 2.55, 0.45);
+      lights(2.16, -2.11, 1.45, 0.6);
+      wr = 0.85; wy = 0.85; wx = 1.2; wz = [1.35, -1.35]; ww = 0.75;
     } else { // classic
-      box(1.9, 0.6, 4.4, paint, 0, 0.7, 0);
-      box(1.6, 0.6, 2.0, paint, 0, 1.3, -0.3);
-      box(1.62, 0.42, 1.7, glass, 0, 1.32, -0.3);
-      box(1.95, 0.12, 4.45, accent, 0, 0.82, 0);
-      box(1.92, 0.2, 0.25, mat('#d8dbe2'), 0, 0.5, 2.25); box(1.92, 0.2, 0.25, mat('#d8dbe2'), 0, 0.5, -2.25);
-      box(0.35, 0.3, 0.1, light, -0.6, 0.85, 2.21); box(0.35, 0.3, 0.1, light, 0.6, 0.85, 2.21);
-      box(0.3, 0.2, 0.1, tail, -0.7, 0.85, -2.21); box(0.3, 0.2, 0.1, tail, 0.7, 0.85, -2.21);
-      for (const [x, z] of [[-0.95, 1.4], [0.95, 1.4], [-0.95, -1.4], [0.95, -1.4]]) wheel(x, 0.45, z, 0.45, 0.4);
+      loft([[-2.25, .92, .85, .35, .9], [-1.6, .95, .9, .32, .95], [1.6, .95, .9, .32, .92], [2.25, .9, .82, .35, .82]], paint);
+      loft([[-1.25, .82, .6, .93, 1.5], [0.4, .84, .62, .93, 1.52], [1.0, .82, .7, .9, .96]], glass);
+      loft([[-1.3, .84, .62, 1.48, 1.56], [0.4, .86, .64, 1.5, 1.58]], paint);
+      box(1.96, 0.1, 4.52, accent, 0, 0.62, 0);
+      box(1.9, 0.2, 0.2, mat('#d8dbe2'), 0, 0.4, 2.3); box(1.9, 0.2, 0.2, mat('#d8dbe2'), 0, 0.4, -2.3);
+      lights(2.26, -2.26, 0.72, 0.55);
+      wx = 0.92;
     }
+    for (const z of wz) for (const x of [-wx, wx]) wheel(x, wy, z, wr, ww);
+    wheels.sort((p, q) => q.position.z - p.position.z); // front wheels first
     // number decal on roof / side
     if (!ghost && design.number !== undefined && design.number !== null && design.number !== '') {
       const c = document.createElement('canvas'); c.width = 64; c.height = 64;
@@ -481,10 +484,9 @@
       x.fillText(String(design.number).slice(0, 2), 32, 35);
       const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
       const dm = new T.MeshBasicMaterial({ map: tex, transparent: true });
-      const top = { racer: 0.81, wedge: 0.92, buggy: 0.94, truck: 2.01, classic: 1.01 }[b];
-      const zz = { racer: 1.2, wedge: 0.6, buggy: 0.5, truck: 1.4, classic: 1.4 }[b];
+      const top = { racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
+      const zz = { racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
       const d1 = new T.Mesh(new T.PlaneGeometry(0.9, 0.9), dm); d1.rotation.x = -Math.PI / 2; d1.position.set(0, top + 0.01, zz);
-      if (b === 'wedge') { d1.rotation.x = -Math.PI / 2 + 0.2; d1.position.y = 0.62; }
       g.add(d1);
     }
     g.userData.wheels = wheels;
