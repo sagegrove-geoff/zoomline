@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Zoomline</title>
+<meta name="claude:search" content="Zoomline is a low-poly 3D time-trial racing game that runs in the browser. Drive through checkpoints to the finish across five themed tracks: meadow, canyon, snowy peaks, a neon night city and a sky road. Race your ghost car, earn medals, design your car and unlock faster records to watch their racing lines. Similar to arcade time-trial and track racers.">
+<style>
+:root{--ink:#fff;--panel:#16163a;--panel2:#22225a;--yel:#ffd23f;--pink:#ff3e7f;--cyan:#31e8ff;--gold:#ffcf3a;--silver:#cfd8e6;--bronze:#d98a4a;--author:#4af0a0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1033;color:var(--ink);font:16px/1.4 "Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.screen.on{display:flex}
+.dim{background:linear-gradient(180deg,rgba(11,16,51,.55),rgba(11,16,51,.85))}
+.box{background:var(--panel);border:3px solid #0006;border-radius:18px;box-shadow:0 10px 0 #0005;padding:20px;width:min(760px,100%);max-height:100%;overflow:auto}
+h1,h2,h3{font-family:"Arial Black","Trebuchet MS",sans-serif;font-style:italic;margin:0 0 12px;line-height:1.05}
+h1{font-size:clamp(44px,9vw,92px);letter-spacing:-1px;color:var(--yel);text-shadow:0 5px 0 var(--pink),0 10px 0 #0006;transform:skew(-6deg)}
+h2{font-size:32px;color:var(--yel)}
+h3{font-size:20px}
+button{font:inherit;font-weight:800;color:#16163a;background:var(--yel);border:0;border-radius:12px;padding:12px 18px;min-height:44px;cursor:pointer;box-shadow:0 4px 0 #b8901a;transition:transform .05s}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #b8901a}
+button.alt{background:#fff;box-shadow:0 4px 0 #9aa0c0}
+button.pink{background:var(--pink);color:#fff;box-shadow:0 4px 0 #a8204f}
+button.ghostb{background:transparent;color:#fff;box-shadow:none;border:2px solid #ffffff55}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:10px}
+.title{text-align:center}
+.title .row{justify-content:center}
+.big{font-size:22px;padding:16px 34px}
+.who{margin:6px 0 18px;color:#cfd3ff}
+.who b{color:#fff}
+input{font:inherit;font-size:18px;padding:10px 12px;border-radius:10px;border:2px solid #ffffff33;background:#0d0d2a;color:#fff;width:100%}
+label{font-weight:700;color:#cfd3ff;font-size:14px}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.lv{border-radius:14px;padding:14px;color:#111;text-align:left;box-shadow:0 5px 0 #0005;cursor:pointer;position:relative;min-height:150px;display:flex;flex-direction:column;gap:4px;border:0;font-weight:400}
+.lv h3{margin:0;color:#111}
+.lv .n{font:italic 900 40px "Arial Black",sans-serif;opacity:.25;position:absolute;right:12px;top:4px}
+.lv .lock{position:absolute;inset:0;background:#000a;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;text-align:center;padding:10px}
+.lv small{opacity:.8}
+.medals{display:flex;gap:4px;margin-top:auto}
+.m{width:22px;height:22px;border-radius:50%;border:2px solid #0004;display:inline-block}
+.m.off{opacity:.18}
+.m.bronze{background:var(--bronze)}.m.silver{background:var(--silver)}.m.gold{background:var(--gold)}.m.author{background:var(--author)}
+table{width:100%;border-collapse:collapse}
+td,th{padding:7px 6px;text-align:left;border-bottom:1px solid #ffffff1a}
+th{color:#cfd3ff;font-size:13px}
+td.t{font-variant-numeric:tabular-nums;font-weight:800}
+tr.me td{color:var(--yel)}
+tr.locked td{color:#8a8fbf;font-style:italic}
+.tiny{font-size:13px;color:#aab0e0}
+.note{background:#ffffff12;border-radius:12px;padding:10px 12px;margin:10px 0}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.sw{width:40px;height:40px;border-radius:10px;border:3px solid #0006;padding:0;min-height:0;box-shadow:none}
+.sw.sel{border-color:#fff;transform:scale(1.1)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#ffffff1a;color:#fff;box-shadow:none;padding:8px 14px}
+.chip.sel{background:var(--yel);color:#16163a}
+#garage .box{width:min(980px,100%);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px}
+#garage .preview{border-radius:14px;min-height:260px;background:transparent}
+@media(max-width:720px){#garage .box{grid-template-columns:minmax(0,1fr)}#garage .preview{min-height:200px}}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#hud.on{display:block}
+.hud-t{position:absolute;top:12px;left:50%;transform:translateX(-50%);font:italic 900 44px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008;font-variant-numeric:tabular-nums}
+.hud-l{position:absolute;top:14px;left:16px;font-weight:800;text-shadow:0 2px 0 #0008;font-size:18px}
+.hud-r{position:absolute;top:14px;right:16px;text-align:right;font-weight:800;text-shadow:0 2px 0 #0008;font-size:15px}
+.hud-r div{margin-bottom:2px}
+.hud-sp{position:absolute;bottom:16px;right:20px;font:italic 900 48px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008}
+.hud-sp small{font-size:16px}
+#split{position:absolute;top:72px;left:50%;transform:translateX(-50%);font:italic 900 30px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008;opacity:0;transition:opacity .3s}
+#count{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font:italic 900 120px "Arial Black",sans-serif;color:var(--yel);text-shadow:0 6px 0 var(--pink),0 12px 0 #0007}
+#banner{position:absolute;top:24%;left:50%;transform:translateX(-50%);font:italic 900 34px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008;white-space:nowrap;color:var(--cyan)}
+.hud-help{position:absolute;bottom:14px;left:16px;font-size:13px;color:#ffffffcc;text-shadow:0 1px 0 #000}
+#pauseBtn{position:absolute;top:60px;left:16px;pointer-events:auto;padding:6px 12px;min-height:36px;font-size:14px}
+/* touch */
+#touch{position:fixed;inset:auto 0 0 0;height:42%;display:none;pointer-events:none}
+#touch.on{display:block}
+.tb{position:absolute;bottom:18px;width:84px;height:84px;border-radius:50%;background:#ffffff2a;border:3px solid #ffffff66;color:#fff;font:900 30px Arial;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none}
+.tb.on{background:#ffffff66}
+#tL{left:18px}#tR{left:118px}#tG{right:18px;width:96px;height:96px;background:#3fd46a66}#tB{right:126px;background:#ff3e3e55}#tRe{right:30px;bottom:130px;width:60px;height:60px;font-size:20px}
+.fin-time{font:italic 900 64px "Arial Black",sans-serif;color:#fff;text-shadow:0 4px 0 #0007;margin:4px 0}
+.medal-big{display:inline-flex;align-items:center;gap:8px;font-weight:900;font-size:20px}
+.medal-big .m{width:34px;height:34px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel2);padding:10px 16px;border-radius:12px;font-weight:700;display:none;z-index:9;box-shadow:0 4px 0 #0006;max-width:90%}
+.sync{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:800;background:#ffffff1a}
+.sync.ok{background:#3fd46a;color:#0b2a14}.sync.off{background:#ff8a1f;color:#2a1400}
+pre{white-space:pre-wrap;word-break:break-all;background:#0d0d2a;padding:10px;border-radius:10px;font-size:13px;user-select:text;-webkit-user-select:text}
+textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color:#fff;border-radius:10px;border:2px solid #ffffff33;padding:8px;user-select:text;-webkit-user-select:text}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#0b1033;z-index:20}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="loading"><h1>Zoomline</h1><div id="loadmsg">Building tracks…</div></div>
+<canvas id="gl"></canvas>
+
+<div id="title" class="screen dim"><div class="box title">
+  <h1>Zoomline</h1>
+  <div class="who" id="whoLine"></div>
+  <div class="row"><button class="big" id="bPlay">Play</button></div>
+  <div class="row" style="margin-top:14px">
+    <button class="alt" id="bGarage">Garage</button>
+    <button class="alt" id="bLogin">Log in</button>
+    <button class="alt" id="bSave">Save code</button>
+    <button class="alt" id="bSettings">Settings</button>
+  </div>
+  <p class="tiny" style="margin-top:16px">Arrow keys or WASD to drive · Space to drift · R back to checkpoint · Enter restart · Esc pause</p>
+</div></div>
+
+<div id="levels" class="screen dim"><div class="box" style="width:min(1100px,100%)">
+  <div class="row" style="justify-content:space-between"><h2>Pick a track</h2><button class="ghostb" id="bLvBack">Back</button></div>
+  <div class="levels" id="lvGrid"></div>
+  <p class="tiny">Finish a track to unlock the next one. Beat the target time to unlock the faster records and watch their racing lines.</p>
+</div></div>
+
+<div id="pre" class="screen dim"><div class="box">
+  <div class="row" style="justify-content:space-between"><h2 id="preName"></h2><button class="ghostb" id="bPreBack">Back</button></div>
+  <p id="preBlurb" style="margin-top:-4px"></p>
+  <div class="row" id="preMedals" style="gap:16px;margin-bottom:12px"></div>
+  <div class="row"><button class="big" id="bRace">Race</button><span class="tiny" id="vsLine"></span></div>
+  <h3 style="margin-top:18px">Records</h3>
+  <div id="recNote" class="note"></div>
+  <table><thead><tr><th>#</th><th>Driver</th><th>Time</th><th></th></tr></thead><tbody id="recBody"></tbody></table>
+</div></div>
+
+<div id="finish" class="screen dim"><div class="box" style="text-align:center">
+  <h2 id="finTitle">Finished!</h2>
+  <div class="fin-time" id="finTime"></div>
+  <div id="finMedal" class="medal-big"></div>
+  <div id="finMsg" class="note"></div>
+  <div class="row" style="justify-content:center">
+    <button class="big" id="bRetry">Race again</button>
+    <button class="pink" id="bNext">Next track</button>
+    <button class="alt" id="bFinRec">Records</button>
+    <button class="ghostb" id="bFinMenu">Tracks</button>
+  </div>
+</div></div>
+
+<div id="pause" class="screen dim"><div class="box" style="text-align:center;width:min(420px,100%)">
+  <h2>Paused</h2>
+  <div class="col">
+    <button id="bResume">Resume</button>
+    <button class="alt" id="bRestart">Restart</button>
+    <button class="alt" id="bMute">Sound: on</button>
+    <button class="ghostb" id="bQuit">Quit to tracks</button>
+  </div>
+</div></div>
+
+<div id="garage" class="screen dim"><div class="box">
+  <div><canvas id="gcv" class="preview" style="width:100%;height:100%;display:block"></canvas></div>
+  <div class="col">
+    <div class="row" style="justify-content:space-between"><h2>Garage</h2><button class="ghostb" id="bGarBack">Done</button></div>
+    <label>Body</label><div class="chips" id="gBody"></div>
+    <label>Paint</label><div class="swatches" id="gPaint"></div>
+    <label>Stripes</label><div class="swatches" id="gAccent"></div>
+    <label>Wheels</label><div class="swatches" id="gWheel"></div>
+    <label for="gNum">Number</label><input id="gNum" maxlength="2" inputmode="numeric" style="width:90px">
+  </div>
+</div></div>
+
+<div id="login" class="screen dim"><div class="box" style="width:min(460px,100%)">
+  <div class="row" style="justify-content:space-between"><h2>Log in</h2><button class="ghostb" id="bLogBack">Back</button></div>
+  <div class="col">
+    <label for="lName">Racer name</label><input id="lName" maxlength="16" autocomplete="off">
+    <label for="lPin">4-digit PIN</label><input id="lPin" maxlength="4" inputmode="numeric" type="password" autocomplete="off">
+    <button id="bLogGo">Log in or create racer</button>
+    <div class="tiny" id="logMsg"></div>
+    <button class="ghostb" id="bLogOut">Log out</button>
+  </div>
+</div></div>
+
+<div id="savecode" class="screen dim"><div class="box" style="width:min(600px,100%)">
+  <div class="row" style="justify-content:space-between"><h2>Save code</h2><button class="ghostb" id="bScBack">Back</button></div>
+  <p>Your best times and car in one code. Copy it somewhere safe (email it to yourself). Paste it on another computer to get your progress back.</p>
+  <pre id="scOut"></pre>
+  <div class="row"><button id="bScCopy">Copy code</button></div>
+  <h3 style="margin-top:16px">Load a code</h3>
+  <textarea id="scIn" placeholder="Paste a save code here"></textarea>
+  <div class="row" style="margin-top:8px"><button class="alt" id="bScLoad">Load code</button><span class="tiny" id="scMsg"></span></div>
+</div></div>
+
+<div id="settings" class="screen dim"><div class="box" style="width:min(600px,100%)">
+  <div class="row" style="justify-content:space-between"><h2>Settings</h2><button class="ghostb" id="bSetBack">Back</button></div>
+  <div class="row"><button class="alt" id="bMute2">Sound: on</button><button class="alt" id="bCam">Camera: chase</button><button class="alt" id="bQual">Graphics: high</button></div>
+  <div id="syncBox"><h3 style="margin-top:18px">Online sync <span class="sync" id="syncPill">off</span></h3>
+  <p class="tiny">Connect a free Supabase project so logins, progress and records follow you to any computer. Without it, progress stays on this computer and in your save code.</p>
+  <label for="sUrl">Project URL</label><input id="sUrl" placeholder="https://xxxx.supabase.co">
+  <label for="sKey" style="display:block;margin-top:8px">Anon public key</label><input id="sKey" placeholder="eyJ...">
+  <div class="row" style="margin-top:10px"><button id="bSetSave">Save and test</button><span class="tiny" id="setMsg"></span></div></div>
+</div></div>
+
+<div id="hud">
+  <div class="hud-t" id="hT">0:00.00</div>
+  <div class="hud-l" id="hName"></div>
+  <button id="pauseBtn" class="ghostb">Pause</button>
+  <div class="hud-r" id="hR"></div>
+  <div id="split"></div>
+  <div id="count"></div>
+  <div id="banner"></div>
+  <div class="hud-sp"><span id="hSp">0</span> <small>km/h</small></div>
+  <div class="hud-help" id="hHelp">R checkpoint · Enter restart · C camera · Esc pause</div>
+</div>
+<div id="touch">
+  <div class="tb" id="tL">◀</div><div class="tb" id="tR">▶</div>
+  <div class="tb" id="tB">■</div><div class="tb" id="tG">▲</div><div class="tb" id="tRe">↺</div>
+</div>
+<div class="toast" id="toast"></div>
+<!--THREE--><!--SIM--><!--RENDER--><!--GAME-->
+</body>
+</html>
