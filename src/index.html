@@ -68,12 +68,18 @@ tr.locked td{color:#8a8fbf;font-style:italic}
 .hud-l{position:absolute;top:14px;left:16px;font-weight:800;text-shadow:0 2px 0 #0008;font-size:18px}
 .hud-r{position:absolute;top:14px;right:16px;text-align:right;font-weight:800;text-shadow:0 2px 0 #0008;font-size:15px}
 .hud-r div{margin-bottom:2px}
-.hud-sp{position:absolute;bottom:16px;right:20px;font:italic 900 48px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008}
-.hud-sp small{font-size:16px}
+.hud-sp{position:absolute;bottom:10px;right:12px;font:italic 900 28px "Arial Black",sans-serif;background:#1c2350e6;border:2px solid #ffffff30;padding:4px 14px;transform:skew(-12deg)}
+.hud-sp small{font-size:13px}
+.hud-bar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%) skew(-12deg);display:flex;gap:6px}
+.hb{background:#1c2350e6;border:2px solid #ffffff30;padding:2px 16px 6px;text-align:center;min-width:130px;font:italic 900 22px "Arial Black",sans-serif;font-variant-numeric:tabular-nums}
+.hb small{display:block;font:italic 700 13px "Trebuchet MS",sans-serif;color:#cfd6ff}
+.hb.mid{min-width:180px;font-size:28px}
+.hud-cp{position:absolute;bottom:10px;left:12px;font:italic 900 24px "Arial Black",sans-serif;background:#1c2350e6;border:2px solid #ffffff30;padding:4px 14px;transform:skew(-12deg)}
+@media(max-width:700px){.hb{min-width:0;padding:2px 8px 4px;font-size:15px}.hb.mid{min-width:0;font-size:18px}.hud-sp{font-size:18px}.hud-cp{font-size:16px}}
 #split{position:absolute;top:72px;left:50%;transform:translateX(-50%);font:italic 900 30px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008;opacity:0;transition:opacity .3s}
 #count{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font:italic 900 120px "Arial Black",sans-serif;color:var(--yel);text-shadow:0 6px 0 var(--pink),0 12px 0 #0007}
 #banner{position:absolute;top:24%;left:50%;transform:translateX(-50%);font:italic 900 34px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008;white-space:nowrap;color:var(--cyan)}
-.hud-help{position:absolute;bottom:14px;left:16px;font-size:13px;color:#ffffffcc;text-shadow:0 1px 0 #000}
+.hud-help{position:absolute;bottom:64px;left:16px;font-size:13px;color:#ffffffcc;text-shadow:0 1px 0 #000}
 #pauseBtn{position:absolute;top:60px;left:16px;pointer-events:auto;padding:6px 12px;min-height:36px;font-size:14px}
 /* touch */
 #touch{position:fixed;inset:auto 0 0 0;height:42%;display:none;pointer-events:none}
@@ -108,7 +114,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
     <button class="alt" id="bSave">Save code</button>
     <button class="alt" id="bSettings">Settings</button>
   </div>
-  <p class="tiny" style="margin-top:16px">Arrow keys or WASD to drive · Turn hard at speed to drift · R restart · Enter back to checkpoint · Space pause</p>
+  <p class="tiny" style="margin-top:16px">Arrow keys or WASD to drive · Turn hard at speed to drift · R or Enter back to checkpoint · T restart · Space pause</p>
 </div></div>
 
 <div id="levels" class="screen dim"><div class="box" style="width:min(1100px,100%)">
@@ -196,7 +202,8 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
 </div></div>
 
 <div id="hud">
-  <div class="hud-t" id="hT">0:00.00</div>
+  <div class="hud-bar"><div class="hb"><small>Record</small><span id="hRec">---</span></div><div class="hb mid"><small>Current</small><span id="hT">00:00.000</span></div><div class="hb"><small>Difference</small><span id="hDiff">---</span></div></div>
+  <div class="hud-cp">⚑ <span id="hCp">0/3</span></div>
   <div class="hud-l" id="hName"></div>
   <button id="pauseBtn" class="ghostb">Pause</button>
   <div class="hud-r" id="hR"></div>
@@ -204,7 +211,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
   <div id="count"></div>
   <div id="banner"></div>
   <div class="hud-sp"><span id="hSp">0</span> <small>km/h</small></div>
-  <div class="hud-help" id="hHelp">R restart · Enter checkpoint · C camera · Space pause</div>
+  <div class="hud-help" id="hHelp">R/Enter checkpoint · T restart · C camera · Space pause</div>
 </div>
 <div id="touch">
   <div class="tb" id="tL">◀</div><div class="tb" id="tR">▶</div>

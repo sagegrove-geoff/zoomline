@@ -42,6 +42,7 @@
     const roadC = C(th.road), lineC = C(th.line), boostA = C(0xff8a1f), boostB = C(0xffd23f),
       iceC = C(th.ice || 0x9fdcff), cA = C(th.curb[0]), cB = C(th.curb[1]), under = C(th.under);
     const sideDark = C(th.under).multiplyScalar(0.8);
+    const wallC = C(th.wall || 0x2b2e3b), wallTop = C(th.wallTop || 0x4a4e60);
     function P(i, off, dy) {
       const h = tr.hd[i];
       return [tr.px[i] - Math.cos(h) * off, tr.py[i] + dy, tr.pz[i] + Math.sin(h) * off];
@@ -70,13 +71,20 @@
       quad(P(i, -hw - 1.2, dep), P(i, -hw - 1.2, y + 0.12), P(i + 1, -hw - 1.2, dep), P(i + 1, -hw - 1.2, y + 0.12), sideDark);
       quad(P(i, hw + 1.2, y + 0.12), P(i, hw + 1.2, dep), P(i + 1, hw + 1.2, y + 0.12), P(i + 1, hw + 1.2, dep), sideDark);
       quad(P(i, hw + 1.2, dep), P(i, -hw - 1.2, dep), P(i + 1, hw + 1.2, dep), P(i + 1, -hw - 1.2, dep), under);
+      // barriers
+      for (const sd of [-1, 1]) {
+        const o1 = sd * (hw + 1.2), o2 = sd * (hw + 1.7), top = y + 1.15;
+        quad(P(i, o1, y + 0.12), P(i, o1, top), P(i + 1, o1, y + 0.12), P(i + 1, o1, top), wallC);
+        quad(P(i, o1, top), P(i, o2, top), P(i + 1, o1, top), P(i + 1, o2, top), wallTop);
+        quad(P(i, o2, top), P(i, o2, dep), P(i + 1, o2, top), P(i + 1, o2, dep), sideDark);
+      }
     }
     // end caps at gaps
     for (let i = 1; i < N; i++) {
       const g0 = tr.fl[i - 1] & SIM.F_GAP, g1 = tr.fl[i] & SIM.F_GAP;
       if (g0 === g1) continue;
       const k = g1 ? i - 1 : i;
-      const a = P(k, -hw - 1.2, 0.18), b = P(k, hw + 1.2, 0.18), c = P(k, -hw - 1.2, -1.4), d = P(k, hw + 1.2, -1.4);
+      const a = P(k, -hw - 1.7, 0.18), b = P(k, hw + 1.7, 0.18), c = P(k, -hw - 1.7, -1.4), d = P(k, hw + 1.7, -1.4);
       pos.push(...a, ...b, ...c, ...b, ...d, ...c, ...a, ...c, ...b, ...b, ...c, ...d);
       for (let q = 0; q < 12; q++) cols.push(sideDark.r, sideDark.g, sideDark.b);
     }
@@ -390,7 +398,7 @@
 
   // ---------- cars ----------
   const BODIES = [
-    { id: 'gt', name: 'Sports' }, { id: 'racer', name: 'Racer' }, { id: 'wedge', name: 'Wedge' }, { id: 'buggy', name: 'Buggy' },
+    { id: 'open', name: 'Open-wheel' }, { id: 'gt', name: 'Sports' }, { id: 'racer', name: 'Racer' }, { id: 'wedge', name: 'Wedge' }, { id: 'buggy', name: 'Buggy' },
     { id: 'truck', name: 'Monster' }, { id: 'classic', name: 'Classic' }
   ];
   const PAINTS = ['#ff3e3e', '#ff8a1f', '#ffd23f', '#3fd46a', '#18c7c2', '#2d7dff', '#7a4dff', '#ff4fa0', '#ffffff', '#2b2d3a', '#8a5a35', '#b7f34a'];
@@ -399,7 +407,7 @@
   const PATTERNS = [{ id: 'solid', name: 'Solid' }, { id: 'stripe', name: 'Stripe' }, { id: 'twotone', name: 'Two-tone' }, { id: 'side', name: 'Side lines' }];
 
   function makeCar(design, ghost) {
-    design = Object.assign({ body: 'gt', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 }, design || {});
+    design = Object.assign({ body: 'open', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 }, design || {});
     const g = new T.Group();
     const mat = (c) => ghost ? new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.38, depthWrite: false })
       : new T.MeshLambertMaterial({ color: c, flatShading: true });
@@ -437,7 +445,28 @@
       box(0.42, 0.12, 0.06, tail, -x, y, zb); box(0.42, 0.12, 0.06, tail, x, y, zb);
     };
     let wr = 0.42, wx = 0.98, wz = [1.4, -1.35], wy = 0.42, ww = 0.42;
-    if (b === 'gt') {
+    if (b === 'open') {
+      const body = [[-2.0, .42, .34, .3, .72], [-1.2, .48, .4, .28, .78], [-0.2, .52, .42, .28, .76], [0.8, .4, .28, .3, .6], [1.9, .2, .13, .32, .44], [2.3, .1, .07, .34, .39]];
+      loft(body, paint);
+      loft([[-1.35, .88, .8, .3, .6], [0.25, .9, .8, .3, .6], [0.75, .55, .5, .33, .52]], design.pattern === 'twotone' ? accent : paint);
+      loft([[-2.05, .24, .12, .7, .86], [-0.75, .3, .16, .74, 1.12], [-0.5, .26, .1, .74, 1.08]], paint);
+      if (design.pattern === 'stripe') loft(body.slice(1).map((q) => [q[0], .14, .14, q[4] + 0.005, q[4] + 0.02]), accent);
+      if (design.pattern === 'side') { box(0.05, 0.1, 1.5, accent, -0.9, 0.5, -0.5); box(0.05, 0.1, 1.5, accent, 0.9, 0.5, -0.5); }
+      box(0.56, 0.1, 1.0, dark, 0, 0.78, -0.05);
+      const helmet = new T.Mesh(new T.IcosahedronGeometry(0.25, 0), accent); helmet.position.set(0, 1.0, -0.3); g.add(helmet);
+      box(0.36, 0.1, 0.08, glass, 0, 1.02, -0.07);
+      // wings
+      box(2.1, 0.07, 0.5, accent, 0, 0.26, 2.15); box(0.06, 0.3, 0.6, dark, -1.05, 0.34, 2.12); box(0.06, 0.3, 0.6, dark, 1.05, 0.34, 2.12);
+      box(1.9, 0.09, 0.5, accent, 0, 1.2, -2.15); box(1.9, 0.06, 0.3, accent, 0, 1.0, -2.2);
+      box(0.06, 0.55, 0.6, dark, -0.95, 1.05, -2.15); box(0.06, 0.55, 0.6, dark, 0.95, 1.05, -2.15);
+      box(0.1, 0.5, 0.2, dark, -0.25, 0.85, -2.0); box(0.1, 0.5, 0.2, dark, 0.25, 0.85, -2.0);
+      // suspension arms
+      for (const z of [1.45, -1.4]) for (const sd of [-1, 1]) {
+        box(0.6, 0.05, 0.08, dark, sd * 0.72, 0.55, z + 0.12); box(0.6, 0.05, 0.08, dark, sd * 0.72, 0.42, z - 0.12);
+      }
+      box(0.3, 0.1, 0.06, tail, 0, 0.5, -2.05);
+      wr = 0.5; wy = 0.5; wx = 1.08; wz = [1.45, -1.4]; ww = 0.5;
+    } else if (b === 'gt') {
       const body = [[-2.25, .98, .9, .32, .82], [-1.7, 1.02, .94, .28, .86], [-0.2, 1.02, .95, .26, .8], [1.2, 1.0, .9, .26, .66], [2.0, .9, .72, .3, .5], [2.35, .75, .55, .34, .42]];
       loft(body, paint);
       loft([[-1.35, .78, .5, .84, 1.14], [-0.6, .84, .6, .8, 1.3], [0.45, .82, .56, .78, 1.22], [1.05, .78, .6, .66, .7]], glass);
@@ -510,8 +539,8 @@
       x.fillText(String(design.number).slice(0, 2), 32, 35);
       const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
       const dm = new T.MeshBasicMaterial({ map: tex, transparent: true });
-      const top = { gt: 0.75, racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
-      const zz = { gt: 1.5, racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
+      const top = { open: 0.79, gt: 0.75, racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
+      const zz = { open: 1.05, gt: 1.5, racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
       const d1 = new T.Mesh(new T.PlaneGeometry(0.9, 0.9), dm); d1.rotation.x = -Math.PI / 2; d1.position.set(0, top + 0.01, zz);
       g.add(d1);
     }

@@ -68,12 +68,18 @@ tr.locked td{color:#8a8fbf;font-style:italic}
 .hud-l{position:absolute;top:14px;left:16px;font-weight:800;text-shadow:0 2px 0 #0008;font-size:18px}
 .hud-r{position:absolute;top:14px;right:16px;text-align:right;font-weight:800;text-shadow:0 2px 0 #0008;font-size:15px}
 .hud-r div{margin-bottom:2px}
-.hud-sp{position:absolute;bottom:16px;right:20px;font:italic 900 48px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008}
-.hud-sp small{font-size:16px}
+.hud-sp{position:absolute;bottom:10px;right:12px;font:italic 900 28px "Arial Black",sans-serif;background:#1c2350e6;border:2px solid #ffffff30;padding:4px 14px;transform:skew(-12deg)}
+.hud-sp small{font-size:13px}
+.hud-bar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%) skew(-12deg);display:flex;gap:6px}
+.hb{background:#1c2350e6;border:2px solid #ffffff30;padding:2px 16px 6px;text-align:center;min-width:130px;font:italic 900 22px "Arial Black",sans-serif;font-variant-numeric:tabular-nums}
+.hb small{display:block;font:italic 700 13px "Trebuchet MS",sans-serif;color:#cfd6ff}
+.hb.mid{min-width:180px;font-size:28px}
+.hud-cp{position:absolute;bottom:10px;left:12px;font:italic 900 24px "Arial Black",sans-serif;background:#1c2350e6;border:2px solid #ffffff30;padding:4px 14px;transform:skew(-12deg)}
+@media(max-width:700px){.hb{min-width:0;padding:2px 8px 4px;font-size:15px}.hb.mid{min-width:0;font-size:18px}.hud-sp{font-size:18px}.hud-cp{font-size:16px}}
 #split{position:absolute;top:72px;left:50%;transform:translateX(-50%);font:italic 900 30px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008;opacity:0;transition:opacity .3s}
 #count{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font:italic 900 120px "Arial Black",sans-serif;color:var(--yel);text-shadow:0 6px 0 var(--pink),0 12px 0 #0007}
 #banner{position:absolute;top:24%;left:50%;transform:translateX(-50%);font:italic 900 34px "Arial Black",sans-serif;text-shadow:0 3px 0 #0008;white-space:nowrap;color:var(--cyan)}
-.hud-help{position:absolute;bottom:14px;left:16px;font-size:13px;color:#ffffffcc;text-shadow:0 1px 0 #000}
+.hud-help{position:absolute;bottom:64px;left:16px;font-size:13px;color:#ffffffcc;text-shadow:0 1px 0 #000}
 #pauseBtn{position:absolute;top:60px;left:16px;pointer-events:auto;padding:6px 12px;min-height:36px;font-size:14px}
 /* touch */
 #touch{position:fixed;inset:auto 0 0 0;height:42%;display:none;pointer-events:none}
@@ -108,7 +114,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
     <button class="alt" id="bSave">Save code</button>
     <button class="alt" id="bSettings">Settings</button>
   </div>
-  <p class="tiny" style="margin-top:16px">Arrow keys or WASD to drive · Turn hard at speed to drift · R restart · Enter back to checkpoint · Space pause</p>
+  <p class="tiny" style="margin-top:16px">Arrow keys or WASD to drive · Turn hard at speed to drift · R or Enter back to checkpoint · T restart · Space pause</p>
 </div></div>
 
 <div id="levels" class="screen dim"><div class="box" style="width:min(1100px,100%)">
@@ -196,7 +202,8 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
 </div></div>
 
 <div id="hud">
-  <div class="hud-t" id="hT">0:00.00</div>
+  <div class="hud-bar"><div class="hb"><small>Record</small><span id="hRec">---</span></div><div class="hb mid"><small>Current</small><span id="hT">00:00.000</span></div><div class="hb"><small>Difference</small><span id="hDiff">---</span></div></div>
+  <div class="hud-cp">⚑ <span id="hCp">0/3</span></div>
   <div class="hud-l" id="hName"></div>
   <button id="pauseBtn" class="ghostb">Pause</button>
   <div class="hud-r" id="hR"></div>
@@ -204,7 +211,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
   <div id="count"></div>
   <div id="banner"></div>
   <div class="hud-sp"><span id="hSp">0</span> <small>km/h</small></div>
-  <div class="hud-help" id="hHelp">R restart · Enter checkpoint · C camera · Space pause</div>
+  <div class="hud-help" id="hHelp">R/Enter checkpoint · T restart · C camera · Space pause</div>
 </div>
 <div id="touch">
   <div class="tb" id="tL">◀</div><div class="tb" id="tR">▶</div>
@@ -473,10 +480,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
   // ---------- car physics ----------
   const SURF = {
-    road: { acc: 34, max: 80, grip: 9 },
-    boost: { acc: 70, max: 100, grip: 9 },
-    ice: { acc: 22, max: 76, grip: 4.2 },
-    grass: { acc: 14, max: 18, grip: 6 }
+    road: { acc: 19, max: 120, grip: 15, corn: 90 },
+    boost: { acc: 19, max: 140, grip: 15, corn: 90 },
+    ice: { acc: 14, max: 120, grip: 5, corn: 40 },
+    grass: { acc: 10, max: 30, grip: 8, corn: 50 }
   };
 
   const START = 26;
@@ -491,56 +498,68 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function respawn(tr, car) {
     const idx = car.lastCp;
     car.x = tr.px[idx]; car.y = tr.py[idx] + 0.5; car.z = tr.pz[idx]; car.h = tr.hd[idx];
-    car.vx = car.vz = car.vy = 0; car.idx = idx; car.grounded = false; car.fallen = false;
+    car.vx = car.vz = car.vy = 0; car.r = 0; car.steerVis = 0; car.idx = idx; car.grounded = false; car.fallen = false;
   }
 
   // input: {up, down, left, right, hb}  steer: -1 left .. +1 right (analog ok)
   function step(tr, car, inp) {
     if (car.finished) return;
     car.steps++;
-    let h = car.h;
     const S = SURF[car.surf] || SURF.road;
-    const steer = clamp((inp.right ? 1 : 0) - (inp.left ? 1 : 0) + (inp.steer || 0), -1, 1);
-    car.steerVis += (steer - car.steerVis) * 0.3;
-    // Arcade model: speed is a scalar along the travel direction. The travel direction
-    // chases the nose. When the slip angle gets big (hard turn at speed) the tyres let go
-    // and the car slides sideways: a drift that keeps almost all of its speed.
-    let sp = Math.hypot(car.vx, car.vz);
-    let va = sp > 0.05 ? Math.atan2(car.vx, car.vz) : h;
-    let s = Math.cos(va - h) >= -0.2 ? sp : -sp;
-    if (s < 0) va = h + Math.PI;
-    if (car.grounded) {
-      if (inp.up) {
-        if (s < S.max) s += S.acc * DT * (1 - 0.75 * Math.max(0, s) / S.max);
-        else s -= 8 * DT;
-      } else if (!inp.down) {
-        if (s > S.max) s -= 8 * DT;
-        s -= Math.sign(s) * Math.min(Math.abs(s), (3 + 0.0008 * s * s) * DT);
+    const steerIn = clamp((inp.right ? 1 : 0) - (inp.left ? 1 : 0) + (inp.steer || 0), -1, 1);
+    // steering wheel eases toward the input (keyboard smoothing)
+    car.steerVis += clamp(steerIn - car.steerVis, -DT * 7, DT * 7);
+    const steer = car.steerVis;
+    // Bicycle-model car: front and rear tyres make sideways grip from their slip angle,
+    // capped by friction. Grip turns the car without scrubbing much speed; when the rear
+    // tyres run out of grip the tail slides out (drift).
+    const A = 1.25, Bk = 1.35, INERT = 1.5;
+    let h = car.h;
+    let fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
+    let u = car.vx * fx + car.vz * fz;   // forward speed
+    let v = car.vx * lx + car.vz * lz;   // sideways speed (left +)
+    let r = car.r || 0;                  // yaw rate (left +)
+    const sub = 4, dt = DT / sub;
+    for (let k = 0; k < sub; k++) {
+      let Fx = 0;
+      if (car.grounded) {
+        if (inp.up) Fx += S.acc - 0.0016 * u * Math.abs(u) - (u > S.max ? 6 : 0);
+        else Fx -= 0.0016 * u * Math.abs(u) + Math.sign(u) * Math.min(Math.abs(u) / dt, 2.5);
+        if (inp.down) Fx -= u > 0.5 ? 40 : (u > -15 ? 16 : 0);
+        if (car.surf === 'boost') Fx += 22;
       }
-      if (inp.down) {
-        if (s > 0.5) s -= 55 * DT; else s = Math.max(-16, s - 20 * DT);
+      const au = Math.abs(u);
+      const maxSteer = 0.55 / (1 + au / 22);
+      const d = -steer * maxSteer;
+      if (car.grounded) {
+        if (au < 3) {
+          // kinematic at very low speed: no slip
+          r = u * Math.tan(d) / (A + Bk);
+          v *= 0.8;
+        } else {
+          const us = Math.max(au, 3) * Math.sign(u || 1);
+          const af = Math.atan2(v + A * r, Math.abs(us)) - d * Math.sign(us);
+          const ar = Math.atan2(v - Bk * r, Math.abs(us));
+          const capF = S.grip * 1.0, capR = S.grip * (inp.hb ? 0.35 : 0.96);
+          const Fyf = clamp(-S.corn * af, -capF, capF);
+          const Fyr = clamp(-S.corn * ar, -capR, capR);
+          const cd = Math.cos(d), sd = Math.sin(d);
+          const dv = Fyf * cd + Fyr - u * r;
+          const dr = (A * Fyf * cd - Bk * Fyr) / INERT;
+          const du = Fx - Fyf * sd * 0.5 + v * r;
+          v += dv * dt; r += dr * dt; u += du * dt;
+          r *= 1 - 0.6 * dt; // yaw damping
+        }
+        if (au < 3) u += Fx * dt;
+      } else {
+        r += (-steer * 1.2 - r) * 2 * dt; // a little air control
       }
-      if (car.surf === 'boost' && s < S.max) s += 25 * DT;
-      const as = Math.abs(s);
-      const turn = 2.9 * clamp(as / 5, 0, 1) * (1 - 0.45 * Math.min(1, as / 85)) * (inp.hb ? 1.25 : 1);
-      h -= steer * turn * DT * (s >= 0 ? 1 : -1);
-      const target = s >= 0 ? h : h + Math.PI;
-      let d = target - va;
-      while (d > Math.PI) d -= 2 * Math.PI;
-      while (d < -Math.PI) d += 2 * Math.PI;
-      // tyre saturation: big slip at speed -> slide
-      const slipping = Math.abs(d) > 0.16 && as > 25;
-      let g = slipping ? S.grip * 0.4 : S.grip;
-      if (inp.hb) g = Math.min(g, 2.2);
-      va += d * (1 - Math.exp(-g * DT));
-      car.drift = slipping ? Math.min(1, Math.abs(d) * 3) : 0;
-      s -= Math.sign(s) * Math.abs(Math.sin(d)) * 2.5 * DT; // tiny scrub
-    } else {
-      h -= steer * 1.6 * DT;
-      car.drift = 0;
+      h += r * dt;
+      fx = Math.sin(h); fz = Math.cos(h); lx = Math.cos(h); lz = -Math.sin(h);
     }
-    const mag = Math.abs(s);
-    car.vx = Math.sin(va) * mag; car.vz = Math.cos(va) * mag;
+    car.vx = fx * u + lx * v; car.vz = fz * u + lz * v;
+    car.r = r;
+    car.drift = Math.abs(u) > 15 ? clamp(Math.abs(Math.atan2(v, Math.abs(u))) * 4 - 0.3, 0, 1) : 0;
     car.h = h;
     const ox = car.x, oz = car.z;
     car.x += car.vx * DT; car.z += car.vz * DT;
@@ -553,8 +572,25 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const ri = roadInfo(tr, car.x, car.z, idx);
     car.lat = ri.lat;
     const fl = tr.fl[idx];
+    // barriers along both edges (none over jump gaps)
+    const lim = tr.hw + 0.1;
+    if (Math.abs(ri.lat) > lim && !(fl & F_GAP) && car.y > ri.ry - 1.5 && car.y < ri.ry + 2.2 && Math.abs(ri.lat) < tr.hw + 4) {
+      const hh = tr.hd[idx];
+      const rx = -Math.cos(hh), rz = Math.sin(hh); // right vector
+      const side = Math.sign(ri.lat);
+      const push = Math.abs(ri.lat) - lim;
+      car.x -= rx * side * push; car.z -= rz * side * push;
+      const vn = (car.vx * rx + car.vz * rz) * side;
+      if (vn > 0) {
+        car.vx -= rx * side * vn * 1.3; car.vz -= rz * side * vn * 1.3;
+        car.vx *= 0.985; car.vz *= 0.985;
+        car.r = (car.r || 0) * 0.4;
+        car.wallHit = Math.max(car.wallHit || 0, vn);
+      }
+      ri.lat = side * lim; car.lat = ri.lat;
+    }
     let ground, surf;
-    const onRoad = Math.abs(ri.lat) <= tr.hw + 1.3 && !(fl & F_GAP) && ri.ry <= car.y + 1.6;
+    const onRoad = Math.abs(ri.lat) <= tr.hw + 1.4 && !(fl & F_GAP) && ri.ry <= car.y + 1.6;
     if (onRoad) {
       ground = ri.ry;
       surf = fl & F_BOOST ? 'boost' : fl & F_ICE ? 'ice' : 'road';
@@ -613,7 +649,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     while (da > Math.PI) da -= 2 * Math.PI;
     while (da < -Math.PI) da += 2 * Math.PI;
     // lateral correction
-    const steer = clamp(-da * 3.2, -1, 1);
+    const steer = clamp(-da * 2.6 + (car.r || 0) * 0.15, -1, 1);
     // target speed from upcoming curvature
     let vmax = 80;
     const horizon = Math.round(10 + sp * 1.9);
@@ -625,19 +661,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (dh < 1e-4) continue;
       const R = 1 / dh;
       // max speed where our turn rate allows radius R
-      let v = 60;
-      for (let t = 0; t < 12; t++) {
-        const turn = 2.9 * (1 - 0.45 * Math.min(1, v / 85));
-        v = Math.min(100, R * Math.min(turn, 1.3) * 0.85 * grip);
-      }
-      const ice = tr.fl[i] & F_ICE ? 0.48 : 1;
+      let v = Math.min(110, Math.sqrt(R * 22 * grip));
+      const ice = tr.fl[i] & F_ICE ? 0.55 : 1;
       v *= ice * skill.k;
       // braking distance
       const dist = k;
-      const allowed = Math.sqrt(v * v + 2 * 45 * dist);
+      const allowed = Math.sqrt(v * v + 2 * 32 * dist);
       vmax = Math.min(vmax, allowed);
     }
-    const cap = 82 * Math.sqrt(skill.k);
+    const cap = 115 * Math.sqrt(skill.k);
     const inp = { steer, up: sp < Math.min(vmax, cap), down: sp > vmax + 2.5 };
     return inp;
   }
@@ -730,6 +762,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const roadC = C(th.road), lineC = C(th.line), boostA = C(0xff8a1f), boostB = C(0xffd23f),
       iceC = C(th.ice || 0x9fdcff), cA = C(th.curb[0]), cB = C(th.curb[1]), under = C(th.under);
     const sideDark = C(th.under).multiplyScalar(0.8);
+    const wallC = C(th.wall || 0x2b2e3b), wallTop = C(th.wallTop || 0x4a4e60);
     function P(i, off, dy) {
       const h = tr.hd[i];
       return [tr.px[i] - Math.cos(h) * off, tr.py[i] + dy, tr.pz[i] + Math.sin(h) * off];
@@ -758,13 +791,20 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       quad(P(i, -hw - 1.2, dep), P(i, -hw - 1.2, y + 0.12), P(i + 1, -hw - 1.2, dep), P(i + 1, -hw - 1.2, y + 0.12), sideDark);
       quad(P(i, hw + 1.2, y + 0.12), P(i, hw + 1.2, dep), P(i + 1, hw + 1.2, y + 0.12), P(i + 1, hw + 1.2, dep), sideDark);
       quad(P(i, hw + 1.2, dep), P(i, -hw - 1.2, dep), P(i + 1, hw + 1.2, dep), P(i + 1, -hw - 1.2, dep), under);
+      // barriers
+      for (const sd of [-1, 1]) {
+        const o1 = sd * (hw + 1.2), o2 = sd * (hw + 1.7), top = y + 1.15;
+        quad(P(i, o1, y + 0.12), P(i, o1, top), P(i + 1, o1, y + 0.12), P(i + 1, o1, top), wallC);
+        quad(P(i, o1, top), P(i, o2, top), P(i + 1, o1, top), P(i + 1, o2, top), wallTop);
+        quad(P(i, o2, top), P(i, o2, dep), P(i + 1, o2, top), P(i + 1, o2, dep), sideDark);
+      }
     }
     // end caps at gaps
     for (let i = 1; i < N; i++) {
       const g0 = tr.fl[i - 1] & SIM.F_GAP, g1 = tr.fl[i] & SIM.F_GAP;
       if (g0 === g1) continue;
       const k = g1 ? i - 1 : i;
-      const a = P(k, -hw - 1.2, 0.18), b = P(k, hw + 1.2, 0.18), c = P(k, -hw - 1.2, -1.4), d = P(k, hw + 1.2, -1.4);
+      const a = P(k, -hw - 1.7, 0.18), b = P(k, hw + 1.7, 0.18), c = P(k, -hw - 1.7, -1.4), d = P(k, hw + 1.7, -1.4);
       pos.push(...a, ...b, ...c, ...b, ...d, ...c, ...a, ...c, ...b, ...b, ...c, ...d);
       for (let q = 0; q < 12; q++) cols.push(sideDark.r, sideDark.g, sideDark.b);
     }
@@ -1078,7 +1118,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
   // ---------- cars ----------
   const BODIES = [
-    { id: 'gt', name: 'Sports' }, { id: 'racer', name: 'Racer' }, { id: 'wedge', name: 'Wedge' }, { id: 'buggy', name: 'Buggy' },
+    { id: 'open', name: 'Open-wheel' }, { id: 'gt', name: 'Sports' }, { id: 'racer', name: 'Racer' }, { id: 'wedge', name: 'Wedge' }, { id: 'buggy', name: 'Buggy' },
     { id: 'truck', name: 'Monster' }, { id: 'classic', name: 'Classic' }
   ];
   const PAINTS = ['#ff3e3e', '#ff8a1f', '#ffd23f', '#3fd46a', '#18c7c2', '#2d7dff', '#7a4dff', '#ff4fa0', '#ffffff', '#2b2d3a', '#8a5a35', '#b7f34a'];
@@ -1087,7 +1127,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const PATTERNS = [{ id: 'solid', name: 'Solid' }, { id: 'stripe', name: 'Stripe' }, { id: 'twotone', name: 'Two-tone' }, { id: 'side', name: 'Side lines' }];
 
   function makeCar(design, ghost) {
-    design = Object.assign({ body: 'gt', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 }, design || {});
+    design = Object.assign({ body: 'open', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 }, design || {});
     const g = new T.Group();
     const mat = (c) => ghost ? new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.38, depthWrite: false })
       : new T.MeshLambertMaterial({ color: c, flatShading: true });
@@ -1125,7 +1165,28 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       box(0.42, 0.12, 0.06, tail, -x, y, zb); box(0.42, 0.12, 0.06, tail, x, y, zb);
     };
     let wr = 0.42, wx = 0.98, wz = [1.4, -1.35], wy = 0.42, ww = 0.42;
-    if (b === 'gt') {
+    if (b === 'open') {
+      const body = [[-2.0, .42, .34, .3, .72], [-1.2, .48, .4, .28, .78], [-0.2, .52, .42, .28, .76], [0.8, .4, .28, .3, .6], [1.9, .2, .13, .32, .44], [2.3, .1, .07, .34, .39]];
+      loft(body, paint);
+      loft([[-1.35, .88, .8, .3, .6], [0.25, .9, .8, .3, .6], [0.75, .55, .5, .33, .52]], design.pattern === 'twotone' ? accent : paint);
+      loft([[-2.05, .24, .12, .7, .86], [-0.75, .3, .16, .74, 1.12], [-0.5, .26, .1, .74, 1.08]], paint);
+      if (design.pattern === 'stripe') loft(body.slice(1).map((q) => [q[0], .14, .14, q[4] + 0.005, q[4] + 0.02]), accent);
+      if (design.pattern === 'side') { box(0.05, 0.1, 1.5, accent, -0.9, 0.5, -0.5); box(0.05, 0.1, 1.5, accent, 0.9, 0.5, -0.5); }
+      box(0.56, 0.1, 1.0, dark, 0, 0.78, -0.05);
+      const helmet = new T.Mesh(new T.IcosahedronGeometry(0.25, 0), accent); helmet.position.set(0, 1.0, -0.3); g.add(helmet);
+      box(0.36, 0.1, 0.08, glass, 0, 1.02, -0.07);
+      // wings
+      box(2.1, 0.07, 0.5, accent, 0, 0.26, 2.15); box(0.06, 0.3, 0.6, dark, -1.05, 0.34, 2.12); box(0.06, 0.3, 0.6, dark, 1.05, 0.34, 2.12);
+      box(1.9, 0.09, 0.5, accent, 0, 1.2, -2.15); box(1.9, 0.06, 0.3, accent, 0, 1.0, -2.2);
+      box(0.06, 0.55, 0.6, dark, -0.95, 1.05, -2.15); box(0.06, 0.55, 0.6, dark, 0.95, 1.05, -2.15);
+      box(0.1, 0.5, 0.2, dark, -0.25, 0.85, -2.0); box(0.1, 0.5, 0.2, dark, 0.25, 0.85, -2.0);
+      // suspension arms
+      for (const z of [1.45, -1.4]) for (const sd of [-1, 1]) {
+        box(0.6, 0.05, 0.08, dark, sd * 0.72, 0.55, z + 0.12); box(0.6, 0.05, 0.08, dark, sd * 0.72, 0.42, z - 0.12);
+      }
+      box(0.3, 0.1, 0.06, tail, 0, 0.5, -2.05);
+      wr = 0.5; wy = 0.5; wx = 1.08; wz = [1.45, -1.4]; ww = 0.5;
+    } else if (b === 'gt') {
       const body = [[-2.25, .98, .9, .32, .82], [-1.7, 1.02, .94, .28, .86], [-0.2, 1.02, .95, .26, .8], [1.2, 1.0, .9, .26, .66], [2.0, .9, .72, .3, .5], [2.35, .75, .55, .34, .42]];
       loft(body, paint);
       loft([[-1.35, .78, .5, .84, 1.14], [-0.6, .84, .6, .8, 1.3], [0.45, .82, .56, .78, 1.22], [1.05, .78, .6, .66, .7]], glass);
@@ -1198,8 +1259,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       x.fillText(String(design.number).slice(0, 2), 32, 35);
       const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
       const dm = new T.MeshBasicMaterial({ map: tex, transparent: true });
-      const top = { gt: 0.75, racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
-      const zz = { gt: 1.5, racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
+      const top = { open: 0.79, gt: 0.75, racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
+      const zz = { open: 1.05, gt: 1.5, racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
       const d1 = new T.Mesh(new T.PlaneGeometry(0.9, 0.9), dm); d1.rotation.x = -Math.PI / 2; d1.position.set(0, top + 0.01, zz);
       g.add(d1);
     }
@@ -1232,6 +1293,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60, c = Math.floor(ms / 10) % 100;
     return m + ':' + String(s).padStart(2, '0') + '.' + String(c).padStart(2, '0');
   };
+  const fmt3 = (steps) => { const ms = Math.round(steps * 1000 / 60); return String(Math.floor(ms / 60000)).padStart(2, '0') + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0'); };
   const fmtDiff = (d) => (d < 0 ? '-' : '+') + (Math.abs(d) / 60).toFixed(2);
   function hash(str) { // cyrb53
     let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -1252,8 +1314,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { storageOK = false; return false; } }
   };
   const GUEST = 'guest';
-  const VERSION = 'v3';
-  const DEFAULT_CAR = { body: 'gt', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 };
+  const VERSION = 'v4';
+  const DEFAULT_CAR = { body: 'open', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 };
   let DB = LS.get('zoomline.v1', null);
   if (!DB || !DB.profiles) DB = { current: null, profiles: {}, settings: {} };
   DB.settings = Object.assign({ mute: false, cam: 0, qual: 1 }, DB.settings || {});
@@ -1263,7 +1325,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function profile() {
     const k = DB.current || GUEST;
     if (!DB.profiles[k]) DB.profiles[k] = newProfile(k === GUEST ? 'Guest' : k);
-    return DB.profiles[k];
+    const p = DB.profiles[k];
+    if (!p.carV4) { p.car = Object.assign({}, p.car, { body: 'open' }); p.carV4 = true; }
+    return p;
   }
   function loggedIn() { return !!DB.current; }
   // merge b into a, keeping the faster time per level
@@ -1354,11 +1418,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
   // ---------- tracks, bots, medals ----------
   const BOTS = [
-    ['Zara Zoom', 1.0, { body: 'gt', pattern: 'twotone', frame: '#1a1c26', paint: '#31e8ff', accent: '#16163a', wheel: '#ffffff', number: 1 }],
+    ['Zara Zoom', 1.0, { body: 'open', pattern: 'twotone', frame: '#1a1c26', paint: '#31e8ff', accent: '#16163a', wheel: '#ffffff', number: 1 }],
     ['Captain Drift', 0.95, { body: 'racer', paint: '#7a4dff', accent: '#ffd23f', wheel: '#ffd23f', number: 22 }],
     ['Turbo Tilly', 0.9, { body: 'gt', pattern: 'side', frame: '#ffffff', paint: '#ff4fa0', accent: '#ffffff', wheel: '#ffffff', number: 9 }],
     ['Mo Mentum', 0.85, { body: 'truck', paint: '#3fd46a', accent: '#2b2d3a', wheel: '#ffd23f', number: 4 }],
-    ['Pip Piston', 0.8, { body: 'gt', pattern: 'stripe', frame: '#1a1c26', paint: '#ff8a1f', accent: '#2b2d3a', wheel: '#1d1f27', number: 12 }],
+    ['Pip Piston', 0.8, { body: 'open', pattern: 'stripe', frame: '#1a1c26', paint: '#ff8a1f', accent: '#2b2d3a', wheel: '#1d1f27', number: 12 }],
     ['Rusty Bolt', 0.72, { body: 'classic', paint: '#8a5a35', accent: '#ffd23f', wheel: '#1d1f27', number: 88 }],
     ['Sunday Sam', 0.64, { body: 'truck', paint: '#ffd23f', accent: '#ff3e3e', wheel: '#ffffff', number: 3 }]
   ];
@@ -1446,8 +1510,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (mode === 'watch' && e.code === 'Escape') { const i = race.li; toMenu(); openPre(i); return; }
       if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Space') { pauseGame(); e.preventDefault(); return; }
       if (mode === 'race') {
-        if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); respawnCar(); }
-        if ((e.code === 'KeyR' || e.code === 'Backspace') && !e.repeat) { e.preventDefault(); startRace(race.li, race.vs, true); }
+        if ((e.code === 'Enter' || e.code === 'KeyR') && !e.repeat) { e.preventDefault(); respawnCar(); }
+        if ((e.code === 'KeyT' || e.code === 'Backspace') && !e.repeat) { e.preventDefault(); startRace(race.li, race.vs, true); }
       }
       if (e.code === 'KeyC' && !e.repeat) cycleCam();
     } else if (e.code === 'Escape') { backFromScreen(); }
@@ -1740,6 +1804,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (ref && ref[n - 1]) {
         const diff = c.steps - ref[n - 1];
         sp.textContent = fmtDiff(diff); sp.style.color = diff <= 0 ? '#31e8ff' : '#ff5a5a';
+        $('hDiff').textContent = (diff <= 0 ? '-' : '+') + fmt3(Math.abs(diff)); $('hDiff').style.color = diff <= 0 ? '#6fe3ff' : '#ff7a7a';
       } else { sp.textContent = 'Checkpoint ' + n; sp.style.color = '#fff'; }
       sp.style.opacity = 1; clearTimeout(sp._t); sp._t = setTimeout(() => { sp.style.opacity = 0; }, 1800);
     }
@@ -1784,7 +1849,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
 
   // ---------- camera & visuals ----------
-  const CAMS = [{ d: 6.2, h: 2.3, l: 1.1, name: 'chase' }, { d: 11, h: 4.5, l: 1.4, name: 'far' }, { d: -0.6, h: 1.25, l: 1.2, name: 'bumper' }];
+  const CAMS = [{ d: 5.4, h: 2.0, l: 1.0, name: 'chase' }, { d: 11, h: 4.5, l: 1.4, name: 'far' }, { d: -0.6, h: 1.25, l: 1.2, name: 'bumper' }];
   function cycleCam() { DB.settings.cam = (DB.settings.cam + 1) % CAMS.length; persist(); $('bCam').textContent = 'Camera: ' + CAMS[DB.settings.cam].name; }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   let viz = { x: 0, y: 0, z: 0, h: 0 };
@@ -1796,8 +1861,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const sp = Math.hypot(c.vx, c.vz);
     // camera follows travel direction when moving
     let target = c.h;
-    if (sp > 8) { const vh = Math.atan2(c.vx, c.vz); target = lerpAngle(c.h, vh, 0.35); }
-    r.camH = snap ? c.h : lerpAngle(r.camH, target, 1 - Math.exp(-(dt || 0.016) * 9));
+    if (sp > 4) { const vh = Math.atan2(c.vx, c.vz); target = lerpAngle(c.h, vh, Math.min(1, (sp - 4) / 10) * 0.85); }
+    r.camH = snap ? c.h : lerpAngle(r.camH, target, 1 - Math.exp(-(dt || 0.016) * 6));
     const hx = Math.sin(r.camH), hz = Math.cos(r.camH);
     const want = new THREE.Vector3(viz.x - hx * C.d, viz.y + C.h, viz.z - hz * C.d);
     if (C.d < 0) { want.set(viz.x + Math.sin(viz.h) * 0.6, viz.y + C.h, viz.z + Math.cos(viz.h) * 0.6); r.camH = viz.h; }
@@ -1806,10 +1871,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const ty = SIM.terrainHeight(r.tr, camPos.x, camPos.z);
     if (ty > -1e8 && camPos.y < ty + 1.5) camPos.y = ty + 1.5;
     camera.position.copy(camPos);
-    const lookAhead = C.d < 0 ? 20 : 6;
+    const lookAhead = C.d < 0 ? 20 : 5;
     camLook.set(viz.x + Math.sin(r.camH) * lookAhead, viz.y + C.l, viz.z + Math.cos(r.camH) * lookAhead);
     camera.lookAt(camLook);
-    const fov = 66 + Math.min(22, sp * 0.2);
+    const fov = 70 + Math.min(16, sp * 0.12);
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
   }
   function poseCar(mesh, x, y, z, h, pitch, steer, speed, dt) {
@@ -1846,7 +1911,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     placeCamera(false, dt);
     // HUD
     const steps = r.watch ? r.wsteps : c.steps;
-    $('hT').textContent = fmt(steps);
+    $('hT').textContent = fmt3(steps);
+    $('hCp').textContent = (r.watch ? '-' : c.cp) + '/' + r.tr.cps.length;
     $('hSp').textContent = Math.round(sp * 3.6);
     if (!r.watch) $('hName').textContent = r.L.def.name + ' · CP ' + c.cp + '/' + r.tr.cps.length;
     if (!r.watch) Sound.engine(sp, !r.paused && !r.done, r.lastInp && r.lastInp.up);
@@ -2104,7 +2170,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const bots = BOTS.map(([name, k, car]) => { const r = SIM.runBot(tr, { k }); return { name, k, car, steps: r.steps, ghost: r.ghost }; });
         const t = (k) => bots.find((b) => b.k === k).steps;
         const medals = { author: t(1.0), gold: Math.round(t(0.9) * 1.03), silver: Math.round(t(0.8) * 1.1), bronze: Math.round(t(0.72) * 1.3) };
-        LEVELS.push({ id: def.id + '-v3', def, tr, bots, medals });
+        LEVELS.push({ id: def.id + '-v4', def, tr, bots, medals });
         i++; next();
       }, 16);
     }

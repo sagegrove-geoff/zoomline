@@ -252,10 +252,10 @@
 
   // ---------- car physics ----------
   const SURF = {
-    road: { acc: 34, max: 80, grip: 9 },
-    boost: { acc: 70, max: 100, grip: 9 },
-    ice: { acc: 22, max: 76, grip: 4.2 },
-    grass: { acc: 14, max: 18, grip: 6 }
+    road: { acc: 19, max: 120, grip: 15, corn: 90 },
+    boost: { acc: 19, max: 140, grip: 15, corn: 90 },
+    ice: { acc: 14, max: 120, grip: 5, corn: 40 },
+    grass: { acc: 10, max: 30, grip: 8, corn: 50 }
   };
 
   const START = 26;
@@ -270,56 +270,68 @@
   function respawn(tr, car) {
     const idx = car.lastCp;
     car.x = tr.px[idx]; car.y = tr.py[idx] + 0.5; car.z = tr.pz[idx]; car.h = tr.hd[idx];
-    car.vx = car.vz = car.vy = 0; car.idx = idx; car.grounded = false; car.fallen = false;
+    car.vx = car.vz = car.vy = 0; car.r = 0; car.steerVis = 0; car.idx = idx; car.grounded = false; car.fallen = false;
   }
 
   // input: {up, down, left, right, hb}  steer: -1 left .. +1 right (analog ok)
   function step(tr, car, inp) {
     if (car.finished) return;
     car.steps++;
-    let h = car.h;
     const S = SURF[car.surf] || SURF.road;
-    const steer = clamp((inp.right ? 1 : 0) - (inp.left ? 1 : 0) + (inp.steer || 0), -1, 1);
-    car.steerVis += (steer - car.steerVis) * 0.3;
-    // Arcade model: speed is a scalar along the travel direction. The travel direction
-    // chases the nose. When the slip angle gets big (hard turn at speed) the tyres let go
-    // and the car slides sideways: a drift that keeps almost all of its speed.
-    let sp = Math.hypot(car.vx, car.vz);
-    let va = sp > 0.05 ? Math.atan2(car.vx, car.vz) : h;
-    let s = Math.cos(va - h) >= -0.2 ? sp : -sp;
-    if (s < 0) va = h + Math.PI;
-    if (car.grounded) {
-      if (inp.up) {
-        if (s < S.max) s += S.acc * DT * (1 - 0.75 * Math.max(0, s) / S.max);
-        else s -= 8 * DT;
-      } else if (!inp.down) {
-        if (s > S.max) s -= 8 * DT;
-        s -= Math.sign(s) * Math.min(Math.abs(s), (3 + 0.0008 * s * s) * DT);
+    const steerIn = clamp((inp.right ? 1 : 0) - (inp.left ? 1 : 0) + (inp.steer || 0), -1, 1);
+    // steering wheel eases toward the input (keyboard smoothing)
+    car.steerVis += clamp(steerIn - car.steerVis, -DT * 7, DT * 7);
+    const steer = car.steerVis;
+    // Bicycle-model car: front and rear tyres make sideways grip from their slip angle,
+    // capped by friction. Grip turns the car without scrubbing much speed; when the rear
+    // tyres run out of grip the tail slides out (drift).
+    const A = 1.25, Bk = 1.35, INERT = 1.5;
+    let h = car.h;
+    let fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
+    let u = car.vx * fx + car.vz * fz;   // forward speed
+    let v = car.vx * lx + car.vz * lz;   // sideways speed (left +)
+    let r = car.r || 0;                  // yaw rate (left +)
+    const sub = 4, dt = DT / sub;
+    for (let k = 0; k < sub; k++) {
+      let Fx = 0;
+      if (car.grounded) {
+        if (inp.up) Fx += S.acc - 0.0016 * u * Math.abs(u) - (u > S.max ? 6 : 0);
+        else Fx -= 0.0016 * u * Math.abs(u) + Math.sign(u) * Math.min(Math.abs(u) / dt, 2.5);
+        if (inp.down) Fx -= u > 0.5 ? 40 : (u > -15 ? 16 : 0);
+        if (car.surf === 'boost') Fx += 22;
       }
-      if (inp.down) {
-        if (s > 0.5) s -= 55 * DT; else s = Math.max(-16, s - 20 * DT);
+      const au = Math.abs(u);
+      const maxSteer = 0.55 / (1 + au / 22);
+      const d = -steer * maxSteer;
+      if (car.grounded) {
+        if (au < 3) {
+          // kinematic at very low speed: no slip
+          r = u * Math.tan(d) / (A + Bk);
+          v *= 0.8;
+        } else {
+          const us = Math.max(au, 3) * Math.sign(u || 1);
+          const af = Math.atan2(v + A * r, Math.abs(us)) - d * Math.sign(us);
+          const ar = Math.atan2(v - Bk * r, Math.abs(us));
+          const capF = S.grip * 1.0, capR = S.grip * (inp.hb ? 0.35 : 0.96);
+          const Fyf = clamp(-S.corn * af, -capF, capF);
+          const Fyr = clamp(-S.corn * ar, -capR, capR);
+          const cd = Math.cos(d), sd = Math.sin(d);
+          const dv = Fyf * cd + Fyr - u * r;
+          const dr = (A * Fyf * cd - Bk * Fyr) / INERT;
+          const du = Fx - Fyf * sd * 0.5 + v * r;
+          v += dv * dt; r += dr * dt; u += du * dt;
+          r *= 1 - 0.6 * dt; // yaw damping
+        }
+        if (au < 3) u += Fx * dt;
+      } else {
+        r += (-steer * 1.2 - r) * 2 * dt; // a little air control
       }
-      if (car.surf === 'boost' && s < S.max) s += 25 * DT;
-      const as = Math.abs(s);
-      const turn = 2.9 * clamp(as / 5, 0, 1) * (1 - 0.45 * Math.min(1, as / 85)) * (inp.hb ? 1.25 : 1);
-      h -= steer * turn * DT * (s >= 0 ? 1 : -1);
-      const target = s >= 0 ? h : h + Math.PI;
-      let d = target - va;
-      while (d > Math.PI) d -= 2 * Math.PI;
-      while (d < -Math.PI) d += 2 * Math.PI;
-      // tyre saturation: big slip at speed -> slide
-      const slipping = Math.abs(d) > 0.16 && as > 25;
-      let g = slipping ? S.grip * 0.4 : S.grip;
-      if (inp.hb) g = Math.min(g, 2.2);
-      va += d * (1 - Math.exp(-g * DT));
-      car.drift = slipping ? Math.min(1, Math.abs(d) * 3) : 0;
-      s -= Math.sign(s) * Math.abs(Math.sin(d)) * 2.5 * DT; // tiny scrub
-    } else {
-      h -= steer * 1.6 * DT;
-      car.drift = 0;
+      h += r * dt;
+      fx = Math.sin(h); fz = Math.cos(h); lx = Math.cos(h); lz = -Math.sin(h);
     }
-    const mag = Math.abs(s);
-    car.vx = Math.sin(va) * mag; car.vz = Math.cos(va) * mag;
+    car.vx = fx * u + lx * v; car.vz = fz * u + lz * v;
+    car.r = r;
+    car.drift = Math.abs(u) > 15 ? clamp(Math.abs(Math.atan2(v, Math.abs(u))) * 4 - 0.3, 0, 1) : 0;
     car.h = h;
     const ox = car.x, oz = car.z;
     car.x += car.vx * DT; car.z += car.vz * DT;
@@ -332,8 +344,25 @@
     const ri = roadInfo(tr, car.x, car.z, idx);
     car.lat = ri.lat;
     const fl = tr.fl[idx];
+    // barriers along both edges (none over jump gaps)
+    const lim = tr.hw + 0.1;
+    if (Math.abs(ri.lat) > lim && !(fl & F_GAP) && car.y > ri.ry - 1.5 && car.y < ri.ry + 2.2 && Math.abs(ri.lat) < tr.hw + 4) {
+      const hh = tr.hd[idx];
+      const rx = -Math.cos(hh), rz = Math.sin(hh); // right vector
+      const side = Math.sign(ri.lat);
+      const push = Math.abs(ri.lat) - lim;
+      car.x -= rx * side * push; car.z -= rz * side * push;
+      const vn = (car.vx * rx + car.vz * rz) * side;
+      if (vn > 0) {
+        car.vx -= rx * side * vn * 1.3; car.vz -= rz * side * vn * 1.3;
+        car.vx *= 0.985; car.vz *= 0.985;
+        car.r = (car.r || 0) * 0.4;
+        car.wallHit = Math.max(car.wallHit || 0, vn);
+      }
+      ri.lat = side * lim; car.lat = ri.lat;
+    }
     let ground, surf;
-    const onRoad = Math.abs(ri.lat) <= tr.hw + 1.3 && !(fl & F_GAP) && ri.ry <= car.y + 1.6;
+    const onRoad = Math.abs(ri.lat) <= tr.hw + 1.4 && !(fl & F_GAP) && ri.ry <= car.y + 1.6;
     if (onRoad) {
       ground = ri.ry;
       surf = fl & F_BOOST ? 'boost' : fl & F_ICE ? 'ice' : 'road';
@@ -392,7 +421,7 @@
     while (da > Math.PI) da -= 2 * Math.PI;
     while (da < -Math.PI) da += 2 * Math.PI;
     // lateral correction
-    const steer = clamp(-da * 3.2, -1, 1);
+    const steer = clamp(-da * 2.6 + (car.r || 0) * 0.15, -1, 1);
     // target speed from upcoming curvature
     let vmax = 80;
     const horizon = Math.round(10 + sp * 1.9);
@@ -404,19 +433,15 @@
       if (dh < 1e-4) continue;
       const R = 1 / dh;
       // max speed where our turn rate allows radius R
-      let v = 60;
-      for (let t = 0; t < 12; t++) {
-        const turn = 2.9 * (1 - 0.45 * Math.min(1, v / 85));
-        v = Math.min(100, R * Math.min(turn, 1.3) * 0.85 * grip);
-      }
-      const ice = tr.fl[i] & F_ICE ? 0.48 : 1;
+      let v = Math.min(110, Math.sqrt(R * 22 * grip));
+      const ice = tr.fl[i] & F_ICE ? 0.55 : 1;
       v *= ice * skill.k;
       // braking distance
       const dist = k;
-      const allowed = Math.sqrt(v * v + 2 * 45 * dist);
+      const allowed = Math.sqrt(v * v + 2 * 32 * dist);
       vmax = Math.min(vmax, allowed);
     }
-    const cap = 82 * Math.sqrt(skill.k);
+    const cap = 115 * Math.sqrt(skill.k);
     const inp = { steer, up: sp < Math.min(vmax, cap), down: sp > vmax + 2.5 };
     return inp;
   }

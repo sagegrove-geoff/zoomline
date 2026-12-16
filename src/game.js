@@ -13,6 +13,7 @@
     const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60, c = Math.floor(ms / 10) % 100;
     return m + ':' + String(s).padStart(2, '0') + '.' + String(c).padStart(2, '0');
   };
+  const fmt3 = (steps) => { const ms = Math.round(steps * 1000 / 60); return String(Math.floor(ms / 60000)).padStart(2, '0') + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0'); };
   const fmtDiff = (d) => (d < 0 ? '-' : '+') + (Math.abs(d) / 60).toFixed(2);
   function hash(str) { // cyrb53
     let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -33,8 +34,8 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { storageOK = false; return false; } }
   };
   const GUEST = 'guest';
-  const VERSION = 'v3';
-  const DEFAULT_CAR = { body: 'gt', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 };
+  const VERSION = 'v4';
+  const DEFAULT_CAR = { body: 'open', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 };
   let DB = LS.get('zoomline.v1', null);
   if (!DB || !DB.profiles) DB = { current: null, profiles: {}, settings: {} };
   DB.settings = Object.assign({ mute: false, cam: 0, qual: 1 }, DB.settings || {});
@@ -44,7 +45,9 @@
   function profile() {
     const k = DB.current || GUEST;
     if (!DB.profiles[k]) DB.profiles[k] = newProfile(k === GUEST ? 'Guest' : k);
-    return DB.profiles[k];
+    const p = DB.profiles[k];
+    if (!p.carV4) { p.car = Object.assign({}, p.car, { body: 'open' }); p.carV4 = true; }
+    return p;
   }
   function loggedIn() { return !!DB.current; }
   // merge b into a, keeping the faster time per level
@@ -135,11 +138,11 @@
 
   // ---------- tracks, bots, medals ----------
   const BOTS = [
-    ['Zara Zoom', 1.0, { body: 'gt', pattern: 'twotone', frame: '#1a1c26', paint: '#31e8ff', accent: '#16163a', wheel: '#ffffff', number: 1 }],
+    ['Zara Zoom', 1.0, { body: 'open', pattern: 'twotone', frame: '#1a1c26', paint: '#31e8ff', accent: '#16163a', wheel: '#ffffff', number: 1 }],
     ['Captain Drift', 0.95, { body: 'racer', paint: '#7a4dff', accent: '#ffd23f', wheel: '#ffd23f', number: 22 }],
     ['Turbo Tilly', 0.9, { body: 'gt', pattern: 'side', frame: '#ffffff', paint: '#ff4fa0', accent: '#ffffff', wheel: '#ffffff', number: 9 }],
     ['Mo Mentum', 0.85, { body: 'truck', paint: '#3fd46a', accent: '#2b2d3a', wheel: '#ffd23f', number: 4 }],
-    ['Pip Piston', 0.8, { body: 'gt', pattern: 'stripe', frame: '#1a1c26', paint: '#ff8a1f', accent: '#2b2d3a', wheel: '#1d1f27', number: 12 }],
+    ['Pip Piston', 0.8, { body: 'open', pattern: 'stripe', frame: '#1a1c26', paint: '#ff8a1f', accent: '#2b2d3a', wheel: '#1d1f27', number: 12 }],
     ['Rusty Bolt', 0.72, { body: 'classic', paint: '#8a5a35', accent: '#ffd23f', wheel: '#1d1f27', number: 88 }],
     ['Sunday Sam', 0.64, { body: 'truck', paint: '#ffd23f', accent: '#ff3e3e', wheel: '#ffffff', number: 3 }]
   ];
@@ -227,8 +230,8 @@
       if (mode === 'watch' && e.code === 'Escape') { const i = race.li; toMenu(); openPre(i); return; }
       if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Space') { pauseGame(); e.preventDefault(); return; }
       if (mode === 'race') {
-        if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); respawnCar(); }
-        if ((e.code === 'KeyR' || e.code === 'Backspace') && !e.repeat) { e.preventDefault(); startRace(race.li, race.vs, true); }
+        if ((e.code === 'Enter' || e.code === 'KeyR') && !e.repeat) { e.preventDefault(); respawnCar(); }
+        if ((e.code === 'KeyT' || e.code === 'Backspace') && !e.repeat) { e.preventDefault(); startRace(race.li, race.vs, true); }
       }
       if (e.code === 'KeyC' && !e.repeat) cycleCam();
     } else if (e.code === 'Escape') { backFromScreen(); }
@@ -521,6 +524,7 @@
       if (ref && ref[n - 1]) {
         const diff = c.steps - ref[n - 1];
         sp.textContent = fmtDiff(diff); sp.style.color = diff <= 0 ? '#31e8ff' : '#ff5a5a';
+        $('hDiff').textContent = (diff <= 0 ? '-' : '+') + fmt3(Math.abs(diff)); $('hDiff').style.color = diff <= 0 ? '#6fe3ff' : '#ff7a7a';
       } else { sp.textContent = 'Checkpoint ' + n; sp.style.color = '#fff'; }
       sp.style.opacity = 1; clearTimeout(sp._t); sp._t = setTimeout(() => { sp.style.opacity = 0; }, 1800);
     }
@@ -565,7 +569,7 @@
   }
 
   // ---------- camera & visuals ----------
-  const CAMS = [{ d: 6.2, h: 2.3, l: 1.1, name: 'chase' }, { d: 11, h: 4.5, l: 1.4, name: 'far' }, { d: -0.6, h: 1.25, l: 1.2, name: 'bumper' }];
+  const CAMS = [{ d: 5.4, h: 2.0, l: 1.0, name: 'chase' }, { d: 11, h: 4.5, l: 1.4, name: 'far' }, { d: -0.6, h: 1.25, l: 1.2, name: 'bumper' }];
   function cycleCam() { DB.settings.cam = (DB.settings.cam + 1) % CAMS.length; persist(); $('bCam').textContent = 'Camera: ' + CAMS[DB.settings.cam].name; }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   let viz = { x: 0, y: 0, z: 0, h: 0 };
@@ -577,8 +581,8 @@
     const sp = Math.hypot(c.vx, c.vz);
     // camera follows travel direction when moving
     let target = c.h;
-    if (sp > 8) { const vh = Math.atan2(c.vx, c.vz); target = lerpAngle(c.h, vh, 0.35); }
-    r.camH = snap ? c.h : lerpAngle(r.camH, target, 1 - Math.exp(-(dt || 0.016) * 9));
+    if (sp > 4) { const vh = Math.atan2(c.vx, c.vz); target = lerpAngle(c.h, vh, Math.min(1, (sp - 4) / 10) * 0.85); }
+    r.camH = snap ? c.h : lerpAngle(r.camH, target, 1 - Math.exp(-(dt || 0.016) * 6));
     const hx = Math.sin(r.camH), hz = Math.cos(r.camH);
     const want = new THREE.Vector3(viz.x - hx * C.d, viz.y + C.h, viz.z - hz * C.d);
     if (C.d < 0) { want.set(viz.x + Math.sin(viz.h) * 0.6, viz.y + C.h, viz.z + Math.cos(viz.h) * 0.6); r.camH = viz.h; }
@@ -587,10 +591,10 @@
     const ty = SIM.terrainHeight(r.tr, camPos.x, camPos.z);
     if (ty > -1e8 && camPos.y < ty + 1.5) camPos.y = ty + 1.5;
     camera.position.copy(camPos);
-    const lookAhead = C.d < 0 ? 20 : 6;
+    const lookAhead = C.d < 0 ? 20 : 5;
     camLook.set(viz.x + Math.sin(r.camH) * lookAhead, viz.y + C.l, viz.z + Math.cos(r.camH) * lookAhead);
     camera.lookAt(camLook);
-    const fov = 66 + Math.min(22, sp * 0.2);
+    const fov = 70 + Math.min(16, sp * 0.12);
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
   }
   function poseCar(mesh, x, y, z, h, pitch, steer, speed, dt) {
@@ -627,7 +631,8 @@
     placeCamera(false, dt);
     // HUD
     const steps = r.watch ? r.wsteps : c.steps;
-    $('hT').textContent = fmt(steps);
+    $('hT').textContent = fmt3(steps);
+    $('hCp').textContent = (r.watch ? '-' : c.cp) + '/' + r.tr.cps.length;
     $('hSp').textContent = Math.round(sp * 3.6);
     if (!r.watch) $('hName').textContent = r.L.def.name + ' · CP ' + c.cp + '/' + r.tr.cps.length;
     if (!r.watch) Sound.engine(sp, !r.paused && !r.done, r.lastInp && r.lastInp.up);
@@ -885,7 +890,7 @@
         const bots = BOTS.map(([name, k, car]) => { const r = SIM.runBot(tr, { k }); return { name, k, car, steps: r.steps, ghost: r.ghost }; });
         const t = (k) => bots.find((b) => b.k === k).steps;
         const medals = { author: t(1.0), gold: Math.round(t(0.9) * 1.03), silver: Math.round(t(0.8) * 1.1), bronze: Math.round(t(0.72) * 1.3) };
-        LEVELS.push({ id: def.id + '-v3', def, tr, bots, medals });
+        LEVELS.push({ id: def.id + '-v4', def, tr, bots, medals });
         i++; next();
       }, 16);
     }
