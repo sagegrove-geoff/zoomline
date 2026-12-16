@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Sky Sprint</title>
+<style>
+:root{--yel:#ffd23f;--pink:#ff3e7f;--cyan:#31e8ff;--panel:rgba(14,18,44,.92);--gold:#ffcf3a;--silver:#cfd8e6;--bronze:#d98a4a;--author:#3ddc84}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1033;color:#fff;font:16px/1.4 "Trebuchet MS",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.scr{position:fixed;inset:0;display:none}
+.scr.on{display:flex}
+.center{align-items:center;justify-content:center;padding:16px;overflow:auto}
+.dim{background:radial-gradient(ellipse at center,rgba(8,12,40,.55),rgba(8,12,40,.15) 70%)}
+.box{background:var(--panel);border-radius:16px;padding:22px;width:min(900px,100%);max-height:100%;overflow:auto;box-shadow:0 12px 40px #0008}
+h1{font:italic 900 clamp(48px,10vw,104px)/1 "Arial Black",Arial,sans-serif;margin:0;letter-spacing:-2px;color:#fff;text-shadow:0 6px 0 #2a6bff,0 12px 30px #0008;transform:skew(-8deg)}
+h1 span{color:var(--yel)}
+h2{font:italic 900 30px "Arial Black",Arial,sans-serif;margin:0 0 14px;color:var(--yel)}
+h3{margin:0;font:italic 900 20px "Arial Black",Arial,sans-serif}
+button{font:inherit;font-weight:800;color:#111;background:#fff;border:0;border-radius:10px;padding:12px 20px;cursor:pointer;box-shadow:0 4px 0 #0005;min-height:44px}
+button:hover{filter:brightness(1.08)}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #0005}
+button.y{background:var(--yel)}
+button.dark{background:#ffffff1c;color:#fff;box-shadow:none}
+button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.menuCol{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.menuCol .row{justify-content:center}
+.big{font-size:24px;padding:16px 46px}
+.tiny{font-size:13px;color:#aab3e0}
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.lv{position:relative;text-align:left;color:#111;min-height:130px;display:flex;flex-direction:column;gap:2px;padding:14px;font-weight:400;border-radius:14px}
+.lv h3{color:#111;text-shadow:0 1px 0 #fff8}
+.lv .n{position:absolute;right:12px;top:2px;font:italic 900 46px "Arial Black",sans-serif;opacity:.22}
+.lv .pbt{margin-top:auto;font-weight:800;font-variant-numeric:tabular-nums}
+.medals{display:flex;gap:4px}
+.m{width:20px;height:20px;border-radius:50%;display:inline-block;border:2px solid #0004;vertical-align:middle;margin-right:6px}
+.m.mbig{width:30px;height:30px}
+.m.off{opacity:.2}
+.m.bronze{background:var(--bronze)}.m.silver{background:var(--silver)}.m.gold{background:var(--gold)}.m.author{background:var(--author)}
+.good{color:#3dff8a}.bad{color:#ff5a6e}
+/* HUD */
+#hud{pointer-events:none}
+#hudBottom{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);text-align:center}
+#hudTime{font:italic 900 46px/1 "Arial Black",Arial,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 3px 0 #0008;letter-spacing:1px}
+#hudSpeedBox{position:absolute;right:28px;bottom:22px;text-align:right;text-shadow:0 2px 0 #0008}
+#hudSpeed{font:italic 900 52px/1 "Arial Black",Arial,sans-serif;font-variant-numeric:tabular-nums}
+#hudSpeedBox small{display:block;font-weight:800;opacity:.8}
+#hudTop{position:absolute;left:50%;top:14px;transform:translateX(-50%);text-align:center;text-shadow:0 2px 0 #0008}
+#hudName{font-weight:800;opacity:.85}
+#hudCp{font:italic 900 26px "Arial Black",sans-serif}
+#medalPanel{position:absolute;right:18px;top:14px;background:#0007;border-radius:10px;padding:8px 12px;font-variant-numeric:tabular-nums;font-weight:700;font-size:14px}
+#medalPanel div{margin:2px 0}
+#medalPanel .pb{border-top:1px solid #fff3;margin-top:6px;padding-top:4px}
+#hudKeys{position:absolute;left:16px;bottom:16px;font-size:13px;opacity:.75;text-shadow:0 1px 0 #000;line-height:1.5}
+#hudHint{position:absolute;left:50%;top:38%;transform:translateX(-50%);font:italic 900 26px "Arial Black",sans-serif;text-shadow:0 3px 0 #0009;transition:opacity .3s;text-align:center}
+.split{position:absolute;left:50%;top:26%;transform:translateX(-50%) scale(.9);font:italic 900 34px "Arial Black",sans-serif;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .2s,transform .2s;background:#0008;padding:6px 18px;border-radius:12px;white-space:nowrap}
+.split b{margin-left:14px}
+.split.show{opacity:1;transform:translateX(-50%) scale(1)}
+.bigmsg{display:none}
+.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#000c;padding:8px 16px;border-radius:10px;font-weight:800;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+/* finish */
+#finish .box{width:min(460px,100%);text-align:center}
+#finTime{font:italic 900 56px/1.1 "Arial Black",sans-serif;font-variant-numeric:tabular-nums}
+#finMedal{font-weight:800;font-size:20px;margin:10px 0}
+#finMedals{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:14px;font-variant-numeric:tabular-nums;margin:8px 0 16px;color:#cdd3f5}
+#finish .row,#pause .row{justify-content:center}
+#finish{align-items:flex-end;padding-bottom:120px}
+/* garage */
+#garage{align-items:flex-end;justify-content:flex-start;padding:16px;pointer-events:none}
+#garage .box{width:min(420px,100%);pointer-events:auto}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.sw{width:32px;height:32px;min-height:0;padding:0;border-radius:8px;border:3px solid #0006;box-shadow:none}
+.sw.sel{border-color:#fff;transform:scale(1.12)}
+.chip{background:#ffffff22;color:#fff;box-shadow:none;padding:8px 16px;margin-right:6px}
+.chip.sel{background:var(--yel);color:#111}
+label.l{font-weight:800;font-size:14px;color:#cdd3f5}
+/* help */
+.keys td{padding:4px 10px 4px 0;vertical-align:top}
+kbd{background:#fff;color:#111;border-radius:5px;padding:1px 7px;font-weight:800;font-size:13px;box-shadow:0 2px 0 #0006;margin-right:3px;display:inline-block;margin-bottom:3px}
+/* editor */
+#editor{flex-direction:column;background:#0f1430}
+#edTop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:#161b3d;border-bottom:2px solid #0006}
+#edTop input,#edTop select{font:inherit;padding:8px;border-radius:8px;border:2px solid #ffffff2a;background:#0d1028;color:#fff;max-width:180px}
+#edTop button{padding:8px 14px;min-height:38px}
+#edMain{flex:1;display:flex;min-height:0}
+#edTools{width:122px;overflow:auto;background:#141938;padding:6px;display:flex;flex-direction:column;gap:5px}
+.tool{display:flex;align-items:center;gap:6px;padding:4px;background:#ffffff10;color:#fff;box-shadow:none;font-size:12px;text-align:left;position:relative;min-height:0}
+.tool canvas{width:36px;height:36px;border-radius:6px;flex:none}
+.tool i{position:absolute;right:5px;top:3px;font-style:normal;opacity:.5;font-size:11px}
+.tool.sel{background:var(--yel);color:#111}
+#edc{flex:1;min-width:0;display:block;cursor:crosshair;touch-action:none}
+#edSide{position:absolute;right:14px;top:70px;display:flex;flex-direction:column;gap:8px;align-items:center;background:#161b3dee;padding:10px;border-radius:12px}
+#edLevel{font:italic 900 34px "Arial Black",sans-serif}
+#edBottom{padding:6px 12px;font-size:13px;background:#161b3d;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+#share{z-index:30;background:#000a}
+#share textarea{width:100%;height:90px;font:12px monospace;background:#0d1028;color:#fff;border:2px solid #ffffff2a;border-radius:8px;padding:8px;user-select:text;-webkit-user-select:text}
+/* touch */
+#touch{pointer-events:none;z-index:5}
+#touch button{pointer-events:auto;position:absolute;width:84px;height:84px;border-radius:50%;background:#ffffff30;color:#fff;font-size:30px;box-shadow:none;touch-action:none}
+#settingsRow label{font-size:14px;font-weight:700;color:#cdd3f5;display:flex;gap:6px;align-items:center}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="menu" class="scr center dim">
+  <div class="menuCol">
+    <h1>SKY<span>SPRINT</span></h1>
+    <div class="tiny" style="margin-bottom:14px">Floating tracks. Beat the clock. Chase your ghost.</div>
+    <button class="y big" onclick="SS.G.showTracks()">Play</button>
+    <div class="row">
+      <button onclick="SS.G.editor()">Track editor</button>
+      <button onclick="SS.G.garage()">Garage</button>
+      <button class="dark" onclick="SS.G.show('help')">How to play</button>
+    </div>
+    <div class="row" id="settingsRow" style="margin-top:10px">
+      <label><input type="checkbox" id="qSound"> Sound</label>
+      <label><input type="checkbox" id="qLow"> Faster graphics (for slow computers)</label>
+    </div>
+    <div class="tiny" id="ver"></div>
+  </div>
+</div>
+
+<div id="tracks" class="scr center dim">
+  <div class="box">
+    <div class="row" style="justify-content:space-between"><h2>Tracks</h2><div class="row"><b id="medalCount"></b><button class="dark" onclick="SS.G.menu()">Back</button></div></div>
+    <div id="trackList" class="levels"></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:6px 0">My tracks</h2><button class="dark" onclick="SS.G.editor()">Open editor</button></div>
+    <div id="myNone" class="tiny">You have not made any tracks yet. Build one in the track editor, or paste a friend's track code there with Share.</div>
+    <div id="myList" class="levels"></div>
+  </div>
+</div>
+
+<div id="help" class="scr center dim">
+  <div class="box" style="width:min(620px,100%)">
+    <h2>How to play</h2>
+    <p>Drive through every checkpoint, then cross the finish. The clock starts when you first press a key. Beat the medal times and your own ghost.</p>
+    <table class="keys">
+      <tr><td><kbd>W</kbd><kbd>&uarr;</kbd></td><td>Accelerate (in the air: tip the nose down)</td></tr>
+      <tr><td><kbd>S</kbd><kbd>&darr;</kbd></td><td>Brake / reverse (in the air: tip the nose up)</td></tr>
+      <tr><td><kbd>A</kbd><kbd>D</kbd><kbd>&larr;</kbd><kbd>&rarr;</kbd></td><td>Steer (in the air: spin)</td></tr>
+      <tr><td><kbd>R</kbd><kbd>Enter</kbd></td><td>Back to the last checkpoint</td></tr>
+      <tr><td><kbd>T</kbd><kbd>Backspace</kbd></td><td>Restart the run instantly</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Change camera</td></tr>
+      <tr><td><kbd>G</kbd> <kbd>M</kbd></td><td>Ghost on/off, sound on/off</td></tr>
+      <tr><td><kbd>Esc</kbd><kbd>P</kbd></td><td>Pause</td></tr>
+    </table>
+    <p class="tiny">Tip: steer hard at speed and the back of the car slides out into a drift without losing much speed. Orange tiles are jump ramps, dark tiles with arrows are boosters.</p>
+    <button class="y" onclick="SS.G.menu()">OK</button>
+  </div>
+</div>
+
+<div id="garage" class="scr">
+  <div class="box">
+    <div class="row" style="justify-content:space-between"><h2>Garage</h2><button class="y" onclick="SS.G.leaveGarage()">Done</button></div>
+    <label class="l">Car</label><div id="styles" style="margin:6px 0 12px"></div>
+    <label class="l">Main colour</label><div class="swatches" id="sw_c1"></div>
+    <label class="l">Second colour</label><div class="swatches" id="sw_c2"></div>
+    <label class="l">Wheels and trim</label><div class="swatches" id="sw_c3"></div>
+  </div>
+</div>
+
+<div id="hud" class="scr">
+  <div id="hudTop"><div id="hudName"></div><div id="hudCp"></div></div>
+  <div id="medalPanel"></div>
+  <div id="hudHint">Press &uarr; or W to go</div>
+  <div id="split" class="split"></div>
+  <div id="bigmsg" class="bigmsg"></div>
+  <div id="hudBottom"><div id="hudTime">00:00.000</div></div>
+  <div id="hudSpeedBox"><span id="hudSpeed">0</span><small>km/h</small></div>
+  <div id="hudKeys"><kbd>R</kbd> checkpoint &nbsp; <kbd>T</kbd> restart &nbsp; <kbd>Esc</kbd> pause</div>
+</div>
+
+<div id="pause" class="scr center dim">
+  <div class="box" style="width:min(420px,100%);text-align:center">
+    <h2>Paused</h2><div id="pauseName" style="margin-bottom:14px;font-weight:800"></div>
+    <div class="row"><button class="y" onclick="SS.G.resume()">Resume</button><button onclick="SS.G.restartBtn()">Restart</button></div>
+    <div class="row" style="margin-top:10px"><button class="dark" id="pEditor" onclick="SS.G.leaveRace()">Back to editor</button><button class="dark" onclick="SS.G.leaveRace()">Tracks</button></div>
+  </div>
+</div>
+
+<div id="finish" class="scr center">
+  <div class="box">
+    <div class="tiny">FINISH</div>
+    <div id="finTime"></div>
+    <div id="finBest"></div>
+    <div id="finMedal"></div>
+    <div id="finMedals"></div>
+    <div class="row">
+      <button class="y" onclick="SS.G.restartBtn()">Retry (T)</button>
+      <button id="finNext" onclick="SS.G.next()">Next track</button>
+      <button id="finEditor" onclick="SS.G.leaveRace()">Back to editor</button>
+      <button id="finMenu" class="dark" onclick="SS.G.leaveRace()">Tracks</button>
+    </div>
+  </div>
+</div>
+
+<div id="editor" class="scr">
+  <div id="edTop">
+    <b style="font-style:italic">EDITOR</b>
+    <input id="edName" maxlength="40" placeholder="Track name">
+    <select id="edTheme" title="Scenery"></select>
+    <button class="y" id="edTest">Test drive (Enter)</button>
+    <button id="edSave">Save</button>
+    <select id="edLoad"></select>
+    <button class="dark" id="edUndo">Undo</button>
+    <button class="dark" id="edNew">New</button>
+    <button class="dark" id="edShare">Share code</button>
+    <button class="dark" id="edDelete">Delete</button>
+    <button class="dark" id="edExit" style="margin-left:auto">Exit</button>
+  </div>
+  <div id="edMain">
+    <div id="edTools"></div>
+    <canvas id="edc"></canvas>
+  </div>
+  <div id="edSide">
+    <div class="tiny">Height</div>
+    <button class="dark" id="edUp" title="E or Page Up">&#9650;</button>
+    <div id="edLevel">0</div>
+    <button class="dark" id="edDown" title="Q or Page Down">&#9660;</button>
+    <button class="dark" id="edRot" title="R">Turn &#8635;</button>
+  </div>
+  <div id="edBottom"><span id="edStatus"></span><span class="tiny">Click: place &middot; Right-click: remove &middot; Drag: move view &middot; Wheel: zoom &middot; R: turn piece &middot; Q/E: height &middot; 1-0: pieces &middot; Ctrl+Z: undo</span></div>
+</div>
+
+<div id="share" class="scr center">
+  <div class="box" style="width:min(560px,100%)">
+    <h2>Share code</h2>
+    <p class="tiny">Copy this code and send it to a friend. They paste it below in their editor to get your track.</p>
+    <textarea id="shOut" readonly></textarea>
+    <div class="row" style="margin:8px 0 18px"><button id="shCopy">Copy</button></div>
+    <label class="l">Paste a code to load a track</label>
+    <textarea id="shIn" placeholder="SKY1...."></textarea>
+    <div class="row" style="margin-top:8px"><button class="y" id="shImport">Load this track</button><button class="dark" id="shClose">Close</button></div>
+  </div>
+</div>
+
+<div id="touch" class="scr">
+  <button data-k="left" style="left:20px;bottom:30px">&#9664;</button>
+  <button data-k="right" style="left:120px;bottom:30px">&#9654;</button>
+  <button data-k="up" style="right:20px;bottom:120px">&#9650;</button>
+  <button data-k="down" style="right:20px;bottom:24px">&#9660;</button>
+  <button id="touchR" style="right:120px;bottom:24px;width:60px;height:60px;font-size:16px">R</button>
+  <button id="touchT" style="right:120px;bottom:94px;width:60px;height:60px;font-size:16px">T</button>
+  <button id="touchP" style="left:20px;top:20px;width:56px;height:56px;font-size:20px">II</button>
+</div>
+<div id="toast" class="toast"></div>
+
+<!--SCRIPTS-->
+<script>SS.G.start();</script>
+</body>
+</html>
