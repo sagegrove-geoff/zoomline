@@ -34,7 +34,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { storageOK = false; return false; } }
   };
   const GUEST = 'guest';
-  const VERSION = 'v4';
+  const VERSION = 'v5';
   const DEFAULT_CAR = { body: 'open', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 };
   let DB = LS.get('zoomline.v1', null);
   if (!DB || !DB.profiles) DB = { current: null, profiles: {}, settings: {} };
@@ -139,14 +139,35 @@
   // ---------- tracks, bots, medals ----------
   const BOTS = [
     ['Zara Zoom', 1.0, { body: 'open', pattern: 'twotone', frame: '#1a1c26', paint: '#31e8ff', accent: '#16163a', wheel: '#ffffff', number: 1 }],
-    ['Captain Drift', 0.95, { body: 'racer', paint: '#7a4dff', accent: '#ffd23f', wheel: '#ffd23f', number: 22 }],
-    ['Turbo Tilly', 0.9, { body: 'gt', pattern: 'side', frame: '#ffffff', paint: '#ff4fa0', accent: '#ffffff', wheel: '#ffffff', number: 9 }],
-    ['Mo Mentum', 0.85, { body: 'truck', paint: '#3fd46a', accent: '#2b2d3a', wheel: '#ffd23f', number: 4 }],
+    ['Captain Drift', 0.95, { body: 'open', paint: '#7a4dff', accent: '#ffd23f', wheel: '#ffd23f', number: 22 }],
+    ['Turbo Tilly', 0.9, { body: 'open', pattern: 'side', frame: '#ffffff', paint: '#ff4fa0', accent: '#ffffff', wheel: '#ffffff', number: 9 }],
+    ['Mo Mentum', 0.85, { body: 'open', paint: '#3fd46a', accent: '#2b2d3a', wheel: '#ffd23f', number: 4 }],
     ['Pip Piston', 0.8, { body: 'open', pattern: 'stripe', frame: '#1a1c26', paint: '#ff8a1f', accent: '#2b2d3a', wheel: '#1d1f27', number: 12 }],
-    ['Rusty Bolt', 0.72, { body: 'classic', paint: '#8a5a35', accent: '#ffd23f', wheel: '#1d1f27', number: 88 }],
-    ['Sunday Sam', 0.64, { body: 'truck', paint: '#ffd23f', accent: '#ff3e3e', wheel: '#ffffff', number: 3 }]
+    ['Rusty Bolt', 0.72, { body: 'open', paint: '#8a5a35', accent: '#ffd23f', wheel: '#1d1f27', number: 88 }],
+    ['Sunday Sam', 0.64, { body: 'open', paint: '#ffd23f', accent: '#ff3e3e', wheel: '#ffffff', number: 3 }]
   ];
   const LEVELS = [];
+  // Baked bot replays: Int16 frames (position deltas in 2 cm units, quaternion * 1000) kept
+  // every few sim steps. Expand them to one frame every 2 steps like a recorded ghost.
+  function decodeGhost(b, every) {
+    const bin = atob(b.g), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const a = new Int16Array(u8.buffer), n = a.length / 7, fr = [];
+    let x = b.first[0], y = b.first[1], z = b.first[2];
+    for (let j = 0; j < n; j++) {
+      x += a[j * 7]; y += a[j * 7 + 1]; z += a[j * 7 + 2];
+      fr.push([x / 50, y / 50, z / 50, a[j * 7 + 3] / 1000, a[j * 7 + 4] / 1000, a[j * 7 + 5] / 1000, a[j * 7 + 6] / 1000]);
+    }
+    const out = [], per = every / 2, total = b.last / 2;
+    for (let f = 0; f <= total; f++) {
+      const t = f / per, i = Math.min(n - 1, Math.floor(t)), k = Math.min(n - 1, i + 1);
+      const w = i === k ? 0 : Math.min(1, t - i), A = fr[i], B = fr[k];
+      const s = A[3] * B[3] + A[4] * B[4] + A[5] * B[5] + A[6] * B[6] < 0 ? -1 : 1;
+      out.push(A[0] + (B[0] - A[0]) * w, A[1] + (B[1] - A[1]) * w, A[2] + (B[2] - A[2]) * w);
+      for (let c = 3; c < 7; c++) out.push(Math.round((A[c] + (s * B[c] - A[c]) * w) * 1000) / 1000);
+    }
+    return out;
+  }
   function medalFor(L, steps) {
     if (!steps) return null;
     if (steps <= L.medals.author) return 'author';
@@ -426,7 +447,7 @@
     if (ghost) { gmesh = RENDER.makeCar(ghost.car, true); scene.add(gmesh); objs.push(gmesh); }
     race = {
       li: i, L, tr: L.tr, scene, car, mesh, gmesh, ghost, vs, objs, rec: [], count: 0, waiting: true,
-      prev: { x: car.x, y: car.y, z: car.z, h: car.h }, paused: false, done: false, camH: car.h, banner: 0
+      prev: { x: car.x, y: car.y, z: car.z, h: car.h, q: Object.assign({}, car.q) }, paused: false, done: false, camH: car.h, banner: 0
     };
     mode = 'race';
     $('hName').textContent = L.def.name; $('pauseBtn').textContent = 'Pause';
@@ -443,7 +464,7 @@
     const gm = RENDER.makeCar(g.car, false);
     scene.add(gm); scene.add(gm.userData.shadow);
     const car = SIM.newCar(L.tr);
-    race = { li: i, L, tr: L.tr, scene, car, mesh: gm, gmesh: null, ghost: g, vs: null, objs: [gm, gm.userData.shadow], rec: [], count: 0, prev: { x: car.x, y: car.y, z: car.z, h: car.h }, paused: false, done: false, camH: car.h, watch: true, wsteps: 0 };
+    race = { li: i, L, tr: L.tr, scene, car, mesh: gm, gmesh: null, ghost: g, vs: null, objs: [gm, gm.userData.shadow], rec: [], count: 0, prev: { x: car.x, y: car.y, z: car.z, h: car.h, q: Object.assign({}, car.q) }, paused: false, done: false, camH: car.h, watch: true, wsteps: 0 };
     mode = 'watch';
     $('hName').textContent = 'Watching ' + g.name;
     $('hR').innerHTML = '<div>Esc to stop watching</div>'; $('pauseBtn').textContent = 'Stop';
@@ -463,7 +484,7 @@
   function respawnCar() {
     if (mode !== 'race' || !race || race.done || race.waiting) return;
     SIM.respawn(race.tr, race.car);
-    Object.assign(race.prev, { x: race.car.x, y: race.car.y, z: race.car.z, h: race.car.h });
+    Object.assign(race.prev, { x: race.car.x, y: race.car.y, z: race.car.z, h: race.car.h, q: Object.assign({}, race.car.q) });
     race.camH = race.car.h;
     placeCamera(true);
   }
@@ -478,8 +499,8 @@
     if (r.watch) {
       r.wsteps++;
       const o = SIM.ghostAt(r.ghost.ghost, r.wsteps, {});
-      Object.assign(r.prev, { x: r.car.x, y: r.car.y, z: r.car.z, h: r.car.h });
-      r.car.x = o.x; r.car.y = o.y; r.car.z = o.z; r.car.h = o.h; r.car.steps = r.wsteps;
+      Object.assign(r.prev, { x: r.car.x, y: r.car.y, z: r.car.z, h: r.car.h, q: Object.assign({}, r.car.q) });
+      r.car.x = o.x; r.car.y = o.y; r.car.z = o.z; r.car.h = o.h; r.car.q = o.q; r.car.steps = r.wsteps; r.car.grounded = true;
       const sp = Math.hypot(r.car.x - r.prev.x, r.car.z - r.prev.z) * 60;
       r.car.vx = Math.sin(r.car.h) * sp; r.car.vz = Math.cos(r.car.h) * sp;
       if (o.done && !r.done) { r.done = true; setTimeout(() => { if (race === r) { mode = 'menu'; clearRaceObjects(); race = null; openPre(r.li); } }, 1500); }
@@ -504,14 +525,14 @@
       if (!(i0.up || i0.down || i0.left || i0.right)) return;
       r.waiting = false; $('banner').textContent = ''; Sound.beep(880, 0.25, 'square', 0.06);
     }
-    Object.assign(r.prev, { x: c.x, y: c.y, z: c.z, h: c.h });
+    Object.assign(r.prev, { x: c.x, y: c.y, z: c.z, h: c.h, q: Object.assign({}, c.q) });
     if (c.steps % 2 === 0) SIM.ghostPush(r.rec, c);
     const inp = readInput();
     r.lastInp = inp;
     SIM.step(r.tr, c, inp);
     if (c.fallen) {
       c.fallen = false; r.banner = 90; $('banner').textContent = 'Back to checkpoint';
-      Object.assign(r.prev, { x: c.x, y: c.y, z: c.z, h: c.h }); r.camH = c.h; placeCamera(true);
+      Object.assign(r.prev, { x: c.x, y: c.y, z: c.z, h: c.h, q: Object.assign({}, c.q) }); r.camH = c.h; placeCamera(true);
     }
     if (c.cpEvent) {
       const n = c.cpEvent; c.cpEvent = 0;
@@ -571,7 +592,7 @@
   // ---------- camera & visuals ----------
   const CAMS = [{ d: 5.4, h: 2.0, l: 1.0, name: 'chase' }, { d: 11, h: 4.5, l: 1.4, name: 'far' }, { d: -0.6, h: 1.25, l: 1.2, name: 'bumper' }];
   function cycleCam() { DB.settings.cam = (DB.settings.cam + 1) % CAMS.length; persist(); $('bCam').textContent = 'Camera: ' + CAMS[DB.settings.cam].name; }
-  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camOff = new THREE.Vector3();
   let viz = { x: 0, y: 0, z: 0, h: 0 };
   function lerpAngle(a, b, t) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; }
   function placeCamera(snap, dt) {
@@ -586,7 +607,10 @@
     const hx = Math.sin(r.camH), hz = Math.cos(r.camH);
     const want = new THREE.Vector3(viz.x - hx * C.d, viz.y + C.h, viz.z - hz * C.d);
     if (C.d < 0) { want.set(viz.x + Math.sin(viz.h) * 0.6, viz.y + C.h, viz.z + Math.cos(viz.h) * 0.6); r.camH = viz.h; }
-    if (snap || C.d < 0) camPos.copy(want); else camPos.lerp(want, 1 - Math.exp(-(dt || 0.016) * 14));
+    // smooth the camera's offset from the car (not its world position) so it never falls behind at speed
+    want.x -= viz.x; want.y -= viz.y; want.z -= viz.z;
+    if (snap || C.d < 0) camOff.copy(want); else camOff.lerp(want, 1 - Math.exp(-(dt || 0.016) * 10));
+    camPos.set(viz.x + camOff.x, viz.y + camOff.y, viz.z + camOff.z);
     // keep camera above the road surface
     const ty = SIM.terrainHeight(r.tr, camPos.x, camPos.z);
     if (ty > -1e8 && camPos.y < ty + 1.5) camPos.y = ty + 1.5;
@@ -597,36 +621,52 @@
     const fov = 70 + Math.min(16, sp * 0.12);
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
   }
-  function poseCar(mesh, x, y, z, h, pitch, steer, speed, dt) {
+  const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+  // q: body rotation from the physics (or a ghost); susp: how far each wheel is pushed up
+  function poseCar(mesh, x, y, z, h, q, steer, speed, dt, susp) {
     mesh.position.set(x, y, z);
-    mesh.rotation.order = 'YXZ';
-    mesh.rotation.y = h; mesh.rotation.x = -(pitch || 0);
-    mesh.rotation.z = -(steer || 0) * Math.min(1, speed / 40) * 0.06;
+    if (q) mesh.quaternion.set(q.x, q.y, q.z, q.w);
+    else { mesh.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), h); }
     const w = mesh.userData.wheels;
     if (w) {
       for (let k = 0; k < w.length; k++) {
-        w[k].rotation.order = 'YXZ';
-        w[k].rotation.x += speed * dt / 0.45;
-        if (k < 2) w[k].rotation.y = -(steer || 0) * 0.45;
+        const wh = w[k];
+        if (wh.userData.baseY === undefined) wh.userData.baseY = wh.position.y;
+        wh.position.y = wh.userData.baseY + (susp ? Math.max(-0.12, Math.min(0.3, susp[k] || 0)) : 0);
+        wh.rotation.order = 'YXZ';
+        wh.rotation.x += speed * dt / 0.46;
+        if (k < 2) wh.rotation.y = -(steer || 0) * 0.4;
       }
     }
     const sh = mesh.userData.shadow;
     if (sh && race) {
-      const ground = race.car.grounded ? y : Math.max(SIM.terrainHeight(race.tr, x, z), y - 30);
-      sh.position.set(x, (race.car.grounded ? y : ground) + 0.1, z); sh.rotation.z = -h;
-      sh.visible = y - ground < 25;
+      const near = race.tr && SIM.roadInfo ? roadY(x, z, y) : null;
+      sh.visible = near !== null && y - near < 25;
+      if (near !== null) { sh.position.set(x, near + 0.06, z); sh.rotation.z = -h; }
     }
+  }
+  // height of the road under a point, or null when off the road (for the shadow)
+  function roadY(x, z, y) {
+    const tr = race.tr, c = race.car;
+    const i = c && Math.abs(c.x - x) < 30 && Math.abs(c.z - z) < 30 ? c.idx : SIM.nearestGlobal(tr, x, y, z);
+    const ri = SIM.roadInfo(tr, x, z, i);
+    if (Math.abs(ri.lat) > tr.hw + 1.2 || tr.fl[i] & SIM.F_GAP || ri.ry > y + 1) return null;
+    return ri.ry;
   }
   function updateVisuals(alpha, dt) {
     const r = race; const c = r.car, p = r.prev;
     viz.x = p.x + (c.x - p.x) * alpha; viz.y = p.y + (c.y - p.y) * alpha; viz.z = p.z + (c.z - p.z) * alpha;
     viz.h = lerpAngle(p.h, c.h, alpha);
+    if (p.q && c.q) {
+      _q.set(p.q.x, p.q.y, p.q.z, p.q.w); _q2.set(c.q.x, c.q.y, c.q.z, c.q.w); _q.slerp(_q2, alpha);
+      viz.q = { x: _q.x, y: _q.y, z: _q.z, w: _q.w };
+    } else viz.q = c.q;
     const sp = Math.hypot(c.vx, c.vz);
-    poseCar(r.mesh, viz.x, viz.y, viz.z, viz.h, c.pitch, c.steerVis, sp, dt);
+    poseCar(r.mesh, viz.x, viz.y, viz.z, viz.h, viz.q, c.steerVis, sp, dt, r.watch ? null : c.wheels);
     if (!r.watch && c.grounded && (c.drift || 0) > 0.25) addSkid(r, viz, sp);
     if (r.gmesh && r.ghost) {
       const o = SIM.ghostAt(r.ghost.ghost, r.waiting ? 0 : c.steps + alpha, {});
-      poseCar(r.gmesh, o.x, o.y, o.z, o.h, 0, 0, o.done ? 0 : sp, dt);
+      poseCar(r.gmesh, o.x, o.y, o.z, o.h, o.q, 0, o.done ? 0 : sp, dt);
     }
     placeCamera(false, dt);
     // HUD
@@ -666,10 +706,10 @@
     const m = menuGhostMesh[menuIdx];
     if (m.parent !== scene) scene.add(m);
     menuT += dt * 60;
-    const total = bot.ghost.length / 4 * 2;
+    const total = bot.ghost.length / SIM.GS * 2;
     if (menuT > total + 60) menuT = 0;
     const o = SIM.ghostAt(bot.ghost, menuT, {});
-    poseCar(m, o.x, o.y, o.z, o.h, 0, 0, 30, dt);
+    poseCar(m, o.x, o.y, o.z, o.h, o.q, 0, 30, dt);
     const a = performance.now() / 5000;
     camera.position.set(o.x + Math.sin(a) * 22, o.y + 9, o.z + Math.cos(a) * 22);
     camera.lookAt(o.x, o.y + 1, o.z);
@@ -887,10 +927,15 @@
       setTimeout(() => {
         const def = defs[i];
         const tr = SIM.buildTrack(def);
-        const bots = BOTS.map(([name, k, car]) => { const r = SIM.runBot(tr, { k }); return { name, k, car, steps: r.steps, ghost: r.ghost }; });
+        const baked = window.BOTDATA && BOTDATA.tracks[def.id];
+        const bots = BOTS.map(([name, k, car]) => {
+          const b = baked && baked.find((x) => x.k === k);
+          if (b) return { name, k, car, steps: b.steps, ghost: decodeGhost(b, BOTDATA.every) };
+          const r = SIM.runBot(tr, { k }); return { name, k, car, steps: r.steps, ghost: r.ghost };
+        });
         const t = (k) => bots.find((b) => b.k === k).steps;
         const medals = { author: t(1.0), gold: Math.round(t(0.9) * 1.03), silver: Math.round(t(0.8) * 1.1), bronze: Math.round(t(0.72) * 1.3) };
-        LEVELS.push({ id: def.id + '-v4', def, tr, bots, medals });
+        LEVELS.push({ id: def.id + '-v5', def, tr, bots, medals });
         i++; next();
       }, 16);
     }

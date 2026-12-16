@@ -125,7 +125,8 @@
     const nCp = 3;
     for (let k = 1; k <= nCp; k++) {
       let i = Math.round(N * k / (nCp + 1));
-      while (i < N - 1 && (tr.fl[i] & F_GAP || tr.fl[i + 3] & F_GAP)) i++;
+      const nearGap = (i) => { for (let k = -10; k <= 10; k++) if (tr.fl[clamp(i + k, 0, N - 1)] & F_GAP) return true; return false; };
+      while (i < N - 1 && nearGap(i)) i++;
       cps.push(i);
     }
     tr.cps = cps;
@@ -251,153 +252,302 @@
   }
 
   // ---------- car physics ----------
-  const SURF = {
-    road: { acc: 19, max: 120, grip: 15, corn: 90 },
-    boost: { acc: 19, max: 140, grip: 15, corn: 90 },
-    ice: { acc: 14, max: 120, grip: 5, corn: 40 },
-    grass: { acc: 10, max: 30, grip: 8, corn: 50 }
+  // v5: a real rigid-body car on raycast suspension (cannon-es RaycastVehicle, a port of the
+  // Bullet raycast vehicle). The car has four sprung wheels, can pitch, roll, flip, bounce
+  // off the barrier walls, and can be rotated in the air.
+  function getC() {
+    if (root.CANNON) return root.CANNON;
+    if (typeof require !== 'undefined') return require('./cannon.cjs.js');
+    throw new Error('physics engine missing');
+  }
+  const START = 26;
+  const MASS = 150;
+  const RIDE = 0.62;          // chassis centre height above the ground at rest
+  const WALL = 1.2;           // barrier inner face, beyond the road half width
+  const WH = { r: 0.46, rest: 0.34, fx: 1.0, fz: 1.42, rz: -1.42, cy: 0.06 };
+  const TUNE = {
+    acc: 19,        // m/s^2 engine
+    drag: 0.0016,   // per unit mass, * v^2
+    brake: 30,      // m/s^2 braking
+    rev: 12,        // reverse accel
+    revMax: 14,     // reverse top speed m/s
+    boost: 24,      // extra m/s^2 on boost pads
+    down: 0.0022,   // downforce per unit mass * v^2 (when wheels touch)
+    slip: 3.2,      // tyre friction (multiplied by the wheel load)
+    slipIce: 1.15,
+    steer: 0.42,    // max wheel angle at rest
+    steerFall: 16,  // speed (m/s) where steering halves
+    air: 8        // air rotation control
   };
 
-  const START = 26;
+  function surfaceQuad(tr, i, lat, dy) {
+    const h = tr.hd[i];
+    return [tr.px[i] - Math.cos(h) * lat, tr.py[i] + dy, tr.pz[i] + Math.sin(h) * lat];
+  }
+  // The engine's built-in triangle lookup is slow for long thin road strips, so each mesh
+  // keeps a plain list of triangle boxes and checks those instead (same results, much faster).
+  function fastMesh(tm) {
+    const n = tm.indices.length / 3, bb = new Float32Array(n * 6), V = tm.vertices, I = tm.indices;
+    for (let t = 0; t < n; t++) {
+      const o = t * 6;
+      bb[o] = bb[o + 1] = bb[o + 2] = 1e9; bb[o + 3] = bb[o + 4] = bb[o + 5] = -1e9;
+      for (let j = 0; j < 3; j++) {
+        const vi = I[t * 3 + j] * 3;
+        for (let a = 0; a < 3; a++) { bb[o + a] = Math.min(bb[o + a], V[vi + a] - 0.01); bb[o + 3 + a] = Math.max(bb[o + 3 + a], V[vi + a] + 0.01); }
+      }
+    }
+    const query = (lx, ly, lz, ux, uy, uz, result) => {
+      result.length = 0;
+      for (let t = 0; t < n; t++) {
+        const o = t * 6;
+        if (bb[o] > ux || bb[o + 3] < lx || bb[o + 1] > uy || bb[o + 4] < ly || bb[o + 2] > uz || bb[o + 5] < lz) continue;
+        result.push(t);
+      }
+      return result;
+    };
+    tm.getTrianglesInAABB = (aabb, result) => query(aabb.lowerBound.x, aabb.lowerBound.y, aabb.lowerBound.z,
+      aabb.upperBound.x, aabb.upperBound.y, aabb.upperBound.z, result);
+    tm.tree = {
+      rayQuery(ray, tf, result) {
+        const p = tf.position, f = ray.from, t = ray.to;
+        return query(Math.min(f.x, t.x) - p.x, Math.min(f.y, t.y) - p.y, Math.min(f.z, t.z) - p.z,
+          Math.max(f.x, t.x) - p.x, Math.max(f.y, t.y) - p.y, Math.max(f.z, t.z) - p.z, result);
+      }
+    };
+    return tm;
+  }
+  function buildWorld(tr) {
+    if (tr.world) return tr.world;
+    const C = getC();
+    const w = new C.World({ gravity: new C.Vec3(0, -GRAV, 0) });
+    w.broadphase = new C.SAPBroadphase(w);
+    w.solver.iterations = 10;
+    w.defaultContactMaterial.friction = 0.0;
+    w.defaultContactMaterial.restitution = 0.0;
+    const N = tr.N, W = tr.hw + WALL, CH = 32;
+    for (let s = 0; s < N - 1; s += CH) {
+      const e = Math.min(N - 1, s + CH);
+      const ox = tr.px[s], oy = tr.py[s], oz = tr.pz[s];
+      // two meshes per chunk: the road (wheels ride on it) and the barriers (wheels ignore them)
+      for (const part of ['road', 'wall']) {
+        const V = [], I = [];
+        const add = (p) => { V.push(p[0] - ox, p[1] - oy, p[2] - oz); return V.length / 3 - 1; };
+        const quad = (a, b, c, d) => {
+          // a,b at sample i; c,d at sample i+1. Road faces point up for the wheel rays.
+          const ax = V[a * 3], az = V[a * 3 + 2];
+          const ux = V[b * 3] - ax, uz = V[b * 3 + 2] - az, vx = V[c * 3] - ax, vz = V[c * 3 + 2] - az;
+          if (uz * vx - ux * vz > 0) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d);
+        };
+        for (let i = s; i < e; i++) {
+          if ((tr.fl[i] | tr.fl[i + 1]) & F_GAP) continue;
+          if (part === 'road') {
+            quad(add(surfaceQuad(tr, i, -W, 0)), add(surfaceQuad(tr, i, W, 0)), add(surfaceQuad(tr, i + 1, -W, 0)), add(surfaceQuad(tr, i + 1, W, 0)));
+          } else {
+            for (const lat of [-W, W]) {
+              const a = add(surfaceQuad(tr, i, lat, -0.7)), b = add(surfaceQuad(tr, i, lat, 1.7));
+              const c = add(surfaceQuad(tr, i + 1, lat, -0.7)), d = add(surfaceQuad(tr, i + 1, lat, 1.7));
+              I.push(a, b, c, b, d, c);
+            }
+          }
+        }
+        if (!I.length) continue;
+        const b = new C.Body({ mass: 0, type: C.Body.STATIC, collisionFilterGroup: part === 'road' ? 1 : 2 });
+        b.addShape(fastMesh(new C.Trimesh(V, I)));
+        b.position.set(ox, oy, oz);
+        w.addBody(b);
+      }
+    }
+    // wheel rays only see the road, never the barriers (so cars can't drive up walls)
+    const rayOpts = { skipBackfaces: true, collisionFilterMask: 1 };
+    w.rayTest = function (from, to, result) { return this.raycastClosest(from, to, rayOpts, result); };
+    tr.world = w;
+    return w;
+  }
+
+  function makeVehicle(tr) {
+    const C = getC();
+    const w = buildWorld(tr);
+    if (tr._veh) { tr._veh.removeFromWorld(w); w.removeBody(tr._veh.chassisBody); tr._veh = null; }
+    const ch = new C.Body({ mass: MASS });
+    for (const z of [-1.25, 0, 1.25]) ch.addShape(new C.Sphere(0.42), new C.Vec3(0, 0.22, z));
+    // bumpers around the wheels so the tyres can't poke through the barriers
+    for (const x of [-WH.fx, WH.fx]) for (const z of [WH.fz, WH.rz]) ch.addShape(new C.Sphere(0.3), new C.Vec3(x * 1.05, 0.1, z));
+    // a low, wide racing car is much harder to roll over than a ball: raise roll and pitch inertia
+    ch.inertia.set(ch.inertia.x * 2.2, ch.inertia.y, ch.inertia.z * 5);
+    ch.invInertia.set(1 / ch.inertia.x, 1 / ch.inertia.y, 1 / ch.inertia.z);
+    ch.updateInertiaWorld(true);
+    ch.angularDamping = 0.25;
+    ch.linearDamping = 0;
+    ch.allowSleep = false;
+    w.addBody(ch);
+    const veh = new C.RaycastVehicle({ chassisBody: ch, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
+    const base = {
+      radius: WH.r, directionLocal: new C.Vec3(0, -1, 0), suspensionStiffness: 55, suspensionRestLength: WH.rest,
+      frictionSlip: TUNE.slip, dampingRelaxation: 4.2, dampingCompression: 6, maxSuspensionForce: 1e6,
+      rollInfluence: 0.01, axleLocal: new C.Vec3(-1, 0, 0), maxSuspensionTravel: 0.4,
+      customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true
+    };
+    for (const [x, z] of [[-WH.fx, WH.fz], [WH.fx, WH.fz], [-WH.fx, WH.rz], [WH.fx, WH.rz]]) {
+      veh.addWheel(Object.assign({}, base, { chassisConnectionPointLocal: new C.Vec3(x, WH.cy, z) }));
+    }
+    veh.addToWorld(w);
+    tr._veh = veh;
+    return veh;
+  }
+
+  function placeBody(tr, car, idx) {
+    const ch = car._veh.chassisBody;
+    const h = tr.hd[idx];
+    ch.position.set(tr.px[idx], tr.py[idx] + RIDE + 0.05, tr.pz[idx]);
+    ch.quaternion.setFromAxisAngle(new (getC().Vec3)(0, 1, 0), h);
+    ch.velocity.set(0, 0, 0); ch.angularVelocity.set(0, 0, 0);
+    ch.force.set(0, 0, 0); ch.torque.set(0, 0, 0);
+    ch.previousPosition.copy(ch.position); ch.interpolatedPosition.copy(ch.position);
+    for (const wi of car._veh.wheelInfos) { wi.suspensionLength = WH.rest; wi.deltaRotation = 0; wi.engineForce = 0; wi.brake = 0; }
+    readBody(tr, car);
+    car.grounded = true; car.contacts = 4; // placed on the road: wheels touch it
+  }
+
+  function readBody(tr, car) {
+    const ch = car._veh.chassisBody, q = ch.quaternion, p = ch.position;
+    // body axes
+    const fx = 2 * (q.x * q.z + q.w * q.y), fy = 2 * (q.y * q.z - q.w * q.x), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+    const ux = 2 * (q.x * q.y - q.w * q.z), uy = 1 - 2 * (q.x * q.x + q.z * q.z), uz = 2 * (q.y * q.z + q.w * q.x);
+    car.up = uy;
+    car.x = p.x - ux * RIDE; car.y = p.y - uy * RIDE; car.z = p.z - uz * RIDE;
+    car.h = Math.atan2(fx, fz);
+    car.pitch = Math.asin(clamp(fy, -1, 1));
+    car.q = car.q || { x: 0, y: 0, z: 0, w: 1 };
+    car.q.x = q.x; car.q.y = q.y; car.q.z = q.z; car.q.w = q.w;
+    car.vx = ch.velocity.x; car.vy = ch.velocity.y; car.vz = ch.velocity.z;
+    car.r = ch.angularVelocity.y;
+    const ws = car._veh.wheelInfos;
+    let n = 0;
+    for (let k = 0; k < 4; k++) { if (ws[k].isInContact) n++; car.wheels[k] = WH.rest - ws[k].suspensionLength - 0.118; }
+    car.grounded = n > 0; car.contacts = n;
+  }
+
   function newCar(tr, idx) {
     idx = idx || START;
-    return {
-      x: tr.px[idx], y: tr.py[idx], z: tr.pz[idx], h: tr.hd[idx], vx: 0, vz: 0, vy: 0,
+    const car = {
+      x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0,
       idx, grounded: true, surf: 'road', cp: 0, steps: 0, finished: false, lastCp: idx, lat: 0,
-      fallen: false, pitch: 0, roll: 0, steerVis: 0, cpTimes: []
+      fallen: false, pitch: 0, roll: 0, steerVis: 0, cpTimes: [], wheels: [0, 0, 0, 0], flipT: 0, drift: 0
     };
+    Object.defineProperty(car, '_veh', { value: makeVehicle(tr), enumerable: false, writable: true });
+    placeBody(tr, car, idx);
+    return car;
   }
   function respawn(tr, car) {
     const idx = car.lastCp;
-    car.x = tr.px[idx]; car.y = tr.py[idx] + 0.5; car.z = tr.pz[idx]; car.h = tr.hd[idx];
-    car.vx = car.vz = car.vy = 0; car.r = 0; car.steerVis = 0; car.idx = idx; car.grounded = false; car.fallen = false;
+    car.idx = idx; car.steerVis = 0; car.fallen = false; car.flipT = 0;
+    placeBody(tr, car, idx);
   }
 
   // input: {up, down, left, right, hb}  steer: -1 left .. +1 right (analog ok)
   function step(tr, car, inp) {
     if (car.finished) return;
     car.steps++;
-    const S = SURF[car.surf] || SURF.road;
+    const C = getC();
+    const veh = car._veh, ch = veh.chassisBody, w = tr.world;
     const steerIn = clamp((inp.right ? 1 : 0) - (inp.left ? 1 : 0) + (inp.steer || 0), -1, 1);
-    // steering wheel eases toward the input (keyboard smoothing)
-    car.steerVis += clamp(steerIn - car.steerVis, -DT * 7, DT * 7);
+    car.steerVis += clamp(steerIn - car.steerVis, -DT * 8, DT * 8);
     const steer = car.steerVis;
-    // Bicycle-model car: front and rear tyres make sideways grip from their slip angle,
-    // capped by friction. Grip turns the car without scrubbing much speed; when the rear
-    // tyres run out of grip the tail slides out (drift).
-    const A = 1.25, Bk = 1.35, INERT = 1.5;
-    let h = car.h;
-    let fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
-    let u = car.vx * fx + car.vz * fz;   // forward speed
-    let v = car.vx * lx + car.vz * lz;   // sideways speed (left +)
-    let r = car.r || 0;                  // yaw rate (left +)
-    const sub = 4, dt = DT / sub;
-    for (let k = 0; k < sub; k++) {
-      let Fx = 0;
-      if (car.grounded) {
-        if (inp.up) Fx += S.acc - 0.0016 * u * Math.abs(u) - (u > S.max ? 6 : 0);
-        else Fx -= 0.0016 * u * Math.abs(u) + Math.sign(u) * Math.min(Math.abs(u) / dt, 2.5);
-        if (inp.down) Fx -= u > 0.5 ? 40 : (u > -15 ? 16 : 0);
-        if (car.surf === 'boost') Fx += 22;
-      }
-      const au = Math.abs(u);
-      const maxSteer = 0.55 / (1 + au / 22);
-      const d = -steer * maxSteer;
-      if (car.grounded) {
-        if (au < 3) {
-          // kinematic at very low speed: no slip
-          r = u * Math.tan(d) / (A + Bk);
-          v *= 0.8;
-        } else {
-          const us = Math.max(au, 3) * Math.sign(u || 1);
-          const af = Math.atan2(v + A * r, Math.abs(us)) - d * Math.sign(us);
-          const ar = Math.atan2(v - Bk * r, Math.abs(us));
-          const capF = S.grip * 1.0, capR = S.grip * (inp.hb ? 0.35 : 0.96);
-          const Fyf = clamp(-S.corn * af, -capF, capF);
-          const Fyr = clamp(-S.corn * ar, -capR, capR);
-          const cd = Math.cos(d), sd = Math.sin(d);
-          const dv = Fyf * cd + Fyr - u * r;
-          const dr = (A * Fyf * cd - Bk * Fyr) / INERT;
-          const du = Fx - Fyf * sd * 0.5 + v * r;
-          v += dv * dt; r += dr * dt; u += du * dt;
-          r *= 1 - 0.6 * dt; // yaw damping
-        }
-        if (au < 3) u += Fx * dt;
-      } else {
-        r += (-steer * 1.2 - r) * 2 * dt; // a little air control
-      }
-      h += r * dt;
-      fx = Math.sin(h); fz = Math.cos(h); lx = Math.cos(h); lz = -Math.sin(h);
+    const q = ch.quaternion;
+    const fx = 2 * (q.x * q.z + q.w * q.y), fy = 2 * (q.y * q.z - q.w * q.x), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+    const v = ch.velocity;
+    const u = v.x * fx + v.y * fy + v.z * fz;    // forward speed
+    const spd = v.length();
+    const fl = tr.fl[car.idx];
+    const ice = fl & F_ICE, boost = fl & F_BOOST;
+    // engine / brakes (force on each wheel touching the ground)
+    let acc = 0;
+    if (inp.up) acc += TUNE.acc;
+    if (inp.down) acc -= u > 1 ? TUNE.brake : (u > -TUNE.revMax ? TUNE.rev : 0);
+    if (inp.up && inp.down) acc = u > 1 ? -TUNE.brake * 0.5 : 0;
+    if (boost && car.grounded) acc += TUNE.boost;
+    // Drive and brake forces push the car at its centre of mass (stable, arcade-style),
+    // scaled by how many wheels touch the road. Tyres still give all the cornering grip.
+    const nC = car.contacts || 0;
+    const F = MASS * acc * nC / 4;
+    ch.force.x += fx * F; ch.force.y += fy * F; ch.force.z += fz * F;
+    for (let k = 0; k < 4; k++) {
+      const wi = veh.wheelInfos[k];
+      // rear tyres grip a bit more than the fronts so the car stays stable (no spin-outs)
+      wi.frictionSlip = (ice ? TUNE.slipIce : TUNE.slip) * (k < 2 ? 1 : (inp.hb ? 0.45 : 1.25));
+      veh.applyEngineForce(0, k);
+      veh.setBrake(!inp.up && !inp.down && Math.abs(u) < 1.5 ? 6 : 0, k);
     }
-    car.vx = fx * u + lx * v; car.vz = fz * u + lz * v;
-    car.r = r;
-    car.drift = Math.abs(u) > 15 ? clamp(Math.abs(Math.atan2(v, Math.abs(u))) * 4 - 0.3, 0, 1) : 0;
-    car.h = h;
-    const ox = car.x, oz = car.z;
-    car.x += car.vx * DT; car.z += car.vz * DT;
+    const sa = -steer * TUNE.steer / (1 + Math.abs(u) / TUNE.steerFall);
+    veh.setSteeringValue(sa, 0); veh.setSteeringValue(sa, 1);
+    // air drag (and rolling resistance when coasting)
+    const dragK = MASS * TUNE.drag * spd;
+    ch.force.x -= v.x * dragK; ch.force.y -= v.y * dragK; ch.force.z -= v.z * dragK;
+    if (car.grounded && !inp.up && Math.abs(u) > 1.5) {
+      const rr = MASS * 1.2 * Math.sign(u);
+      ch.force.x -= fx * rr; ch.force.z -= fz * rr;
+    }
+    // downforce along the car's own down axis keeps it planted at speed
+    const ux = 2 * (q.x * q.y - q.w * q.z), uy = 1 - 2 * (q.x * q.x + q.z * q.z), uz = 2 * (q.y * q.z + q.w * q.x);
+    if (car.grounded) {
+      if (nC >= 2) {
+        // tyres on the road resist rolling over (keeps the car flat after bumps and wall hits)
+        const bx = 2 * (q.x * q.z + q.w * q.y), by = 2 * (q.y * q.z - q.w * q.x), bz = 1 - 2 * (q.x * q.x + q.y * q.y);
+        const av = ch.angularVelocity, roll = av.x * bx + av.y * by + av.z * bz;
+        av.x -= bx * roll * 0.25; av.y -= by * roll * 0.25; av.z -= bz * roll * 0.25;
+      }
+      const df = MASS * TUNE.down * u * u;
+      ch.force.x -= ux * df; ch.force.y -= uy * df; ch.force.z -= uz * df;
+    } else {
+      // air control: W/S pitch the nose, A/D yaw
+      const pitchIn = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
+      const lx = 1 - 2 * (q.y * q.y + q.z * q.z), ly = 2 * (q.x * q.y + q.w * q.z), lz = 2 * (q.x * q.z - q.w * q.y);
+      const a = TUNE.air * DT;
+      const av = ch.angularVelocity;
+      av.x += (lx * pitchIn * a) - ux * steerIn * a; av.y += (ly * pitchIn * a) - uy * steerIn * a; av.z += (lz * pitchIn * a) - uz * steerIn * a;
+      av.x *= 0.985; av.y *= 0.985; av.z *= 0.985;
+    }
+    // two physics substeps per frame so fast cars don't pass through walls
+    // (the engine clears forces after each substep, so they are re-applied for the second one)
+    const sfx = ch.force.x, sfy = ch.force.y, sfz = ch.force.z;
+    w.step(DT / 2);
+    ch.force.set(sfx, sfy, sfz);
+    w.step(DT / 2);
+    readBody(tr, car);
 
-    // vertical
-    const prevY = car.y;
-    let pred = car.y + car.vy * DT - 0.5 * GRAV * DT * DT;
     let idx = nearest(tr, car.x, car.y, car.z, car.idx, 14);
     car.idx = idx;
     const ri = roadInfo(tr, car.x, car.z, idx);
     car.lat = ri.lat;
-    const fl = tr.fl[idx];
-    // barriers along both edges (none over jump gaps)
-    const lim = tr.hw + 0.1;
-    if (Math.abs(ri.lat) > lim && !(fl & F_GAP) && car.y > ri.ry - 1.5 && car.y < ri.ry + 2.2 && Math.abs(ri.lat) < tr.hw + 4) {
-      const hh = tr.hd[idx];
-      const rx = -Math.cos(hh), rz = Math.sin(hh); // right vector
-      const side = Math.sign(ri.lat);
+    const fl2 = tr.fl[idx];
+    car.surf = fl2 & F_BOOST ? 'boost' : fl2 & F_ICE ? 'ice' : 'road';
+    // safety net: if the car somehow got through a barrier while level with it, put it back
+    const lim = tr.hw + WALL - 0.3;
+    if (Math.abs(ri.lat) > lim && Math.abs(ri.lat) < tr.hw + 5 && !(fl2 & F_GAP) && car.y > ri.ry - 0.8 && car.y < ri.ry + 1.0) {
+      const hh = tr.hd[idx], rx = -Math.cos(hh), rz = Math.sin(hh), side = Math.sign(ri.lat);
       const push = Math.abs(ri.lat) - lim;
-      car.x -= rx * side * push; car.z -= rz * side * push;
-      const vn = (car.vx * rx + car.vz * rz) * side;
-      if (vn > 0) {
-        car.vx -= rx * side * vn * 1.3; car.vz -= rz * side * vn * 1.3;
-        car.vx *= 0.985; car.vz *= 0.985;
-        car.r = (car.r || 0) * 0.4;
-        car.wallHit = Math.max(car.wallHit || 0, vn);
-      }
-      ri.lat = side * lim; car.lat = ri.lat;
+      ch.position.x -= rx * side * push; ch.position.z -= rz * side * push;
+      const vn = (v.x * rx + v.z * rz) * side;
+      if (vn > 0) { v.x -= rx * side * vn * 1.3; v.z -= rz * side * vn * 1.3; }
+      readBody(tr, car);
     }
-    let ground, surf;
-    const onRoad = Math.abs(ri.lat) <= tr.hw + 1.4 && !(fl & F_GAP) && ri.ry <= car.y + 1.6;
-    if (onRoad) {
-      ground = ri.ry;
-      surf = fl & F_BOOST ? 'boost' : fl & F_ICE ? 'ice' : 'road';
-    } else {
-      ground = terrainHeight(tr, car.x, car.z);
-      surf = tr.def.theme === 'frost' ? 'grass' : 'grass';
-      if (ground > car.y + 2.5) { // hit a wall of terrain: bounce back
-        car.x = ox; car.z = oz; car.vx *= -0.3; car.vz *= -0.3;
-        ground = terrainHeight(tr, car.x, car.z);
-        if (ground > car.y + 2.5) ground = car.y;
-      }
-    }
-    const snap = car.grounded && car.vy < 6 && pred - ground < 0.45;
-    if (pred <= ground || snap) {
-      const wasAir = !car.grounded;
-      let vy = (ground - prevY) / DT;
-      if (vy > 14 || ground - prevY > 0.6) vy = 0; // a step up, not a ramp
-      if (wasAir) vy = Math.min(vy, 0);
-      car.y = ground;
-      car.vy = vy;
-      car.grounded = true;
-      car.surf = surf;
-    } else {
-      car.y = pred;
-      car.vy -= GRAV * DT;
-      car.grounded = false;
-    }
-    // visuals
-    const spv = Math.hypot(car.vx, car.vz) + 0.1;
-    car.pitch += (Math.atan2(car.vy, spv) * (car.grounded ? 1 : 0.6) - car.pitch) * 0.2;
+    // sideways slide amount for skid marks
+    const sp2 = Math.hypot(car.vx, car.vz);
+    if (sp2 > 12 && car.grounded) {
+      const slip = Math.abs(Math.sin(Math.atan2(car.vx, car.vz) - car.h));
+      car.drift = clamp(slip * 5 - 0.35, 0, 1);
+    } else car.drift = 0;
+    // wall hit strength (for sounds)
+    const dv = Math.hypot(car.vx - (car._pvx || car.vx), car.vz - (car._pvz || car.vz));
+    if (dv > 4) car.wallHit = dv;
+    car._pvx = car.vx; car._pvz = car.vz;
 
+    // upside down and stuck: put it back on the road
+    if (car.up < 0.3 && sp2 < 6) car.flipT++; else car.flipT = 0;
     // falling out
-    const floor = tr.grid ? -12 + Math.min(0, tr.bounds.miny) : tr.bounds.miny - 30;
-    if (car.y < floor || car.y < ri.ry - 7 || Math.abs(ri.lat) > 170) { respawn(tr, car); car.fallen = true; car.falls = (car.falls || 0) + 1; return; }
-
+    if (car.y < ri.ry - 10 || Math.abs(ri.lat) > 170 || car.flipT > 90 || car.y < tr.bounds.miny - 40) {
+      respawn(tr, car); car.fallen = true; car.falls = (car.falls || 0) + 1; return;
+    }
     // checkpoints
     if (car.cp < tr.cps.length) {
       const c = tr.cps[car.cp];
@@ -408,44 +558,49 @@
     } else if (idx >= tr.finish && Math.abs(ri.lat) < tr.hw + 4) {
       car.finished = true;
     }
+    void C;
   }
 
   // ---------- bot ----------
   function botInput(tr, car, skill) {
     const sp = Math.hypot(car.vx, car.vz);
-    const look = Math.round(6 + sp * 0.35);
+    if (!car.grounded) {
+      // keep the car level in the air
+      return { steer: 0, up: car.pitch > 0.12, down: car.pitch < -0.18 };
+    }
+    const look = Math.round(5 + sp * 0.3);
     const ti = Math.min(tr.N - 1, car.idx + look);
     const tx = tr.px[ti], tz = tr.pz[ti];
     const want = Math.atan2(tx - car.x, tz - car.z);
     let da = want - car.h;
     while (da > Math.PI) da -= 2 * Math.PI;
     while (da < -Math.PI) da += 2 * Math.PI;
-    // lateral correction
-    const steer = clamp(-da * 2.6 + (car.r || 0) * 0.15, -1, 1);
+    const steer = clamp(-da * 2.4 + (car.r || 0) * 0.3, -1, 1);
     // target speed from upcoming curvature
-    let vmax = 80;
-    const horizon = Math.round(10 + sp * 1.9);
-    const grip = skill.grip || 1;
-    for (let k = 4; k < horizon; k += 3) {
-      const i = Math.min(tr.N - 2, car.idx + k);
+    let vmax = 200;
+    const horizon = Math.round(10 + sp * 1.8);
+    const k = skill.k;
+    for (let j = 4; j < horizon; j += 3) {
+      const i = Math.min(tr.N - 2, car.idx + j);
       const i2 = Math.min(tr.N - 1, i + 6);
-      let dh = Math.abs(tr.hd[i2] - tr.hd[i]) / 6;
+      const dh = Math.abs(tr.hd[i2] - tr.hd[i]) / 6;
       if (dh < 1e-4) continue;
       const R = 1 / dh;
-      // max speed where our turn rate allows radius R
-      let v = Math.min(110, Math.sqrt(R * 22 * grip));
-      const ice = tr.fl[i] & F_ICE ? 0.55 : 1;
-      v *= ice * skill.k;
-      // braking distance
-      const dist = k;
-      const allowed = Math.sqrt(v * v + 2 * 32 * dist);
+      const ice = tr.fl[i] & F_ICE;
+      let v = Math.sqrt(R * (ice ? 11 : 52));
+      v *= k;
+      const allowed = Math.sqrt(v * v + 2 * 26 * j);
       vmax = Math.min(vmax, allowed);
     }
-    const cap = 115 * Math.sqrt(skill.k);
-    const inp = { steer, up: sp < Math.min(vmax, cap), down: sp > vmax + 2.5 };
-    return inp;
+    const cap = 112 * Math.sqrt(k);
+    return { steer, up: sp < Math.min(vmax, cap), down: sp > vmax + 3 };
   }
 
+  function botStuck(tr, car) {
+    // a bot that has stopped dead (wedged on a wall) goes back to its checkpoint
+    if (Math.hypot(car.vx, car.vz) < 2) car.stuckT = (car.stuckT || 0) + 1; else car.stuckT = 0;
+    if (car.stuckT > 120) { car.stuckT = 0; respawn(tr, car); car.fallen = true; car.falls = (car.falls || 0) + 1; }
+  }
   function runBot(tr, skill, maxSteps) {
     const car = newCar(tr);
     const ghost = [];
@@ -455,36 +610,42 @@
       const inp = botInput(tr, car, skill);
       if (car.steps % 2 === 0) ghostPush(ghost, car);
       step(tr, car, inp);
+      botStuck(tr, car);
       if (car.fallen) { falls++; car.fallen = false; }
     }
     ghostPush(ghost, car);
     return { steps: car.steps, finished: car.finished, ghost, falls, cpTimes: car.cpTimes };
   }
 
+  // ghost frame: x, y, z, qx, qy, qz, qw (recorded every 2 steps)
+  const GS = 7;
   function ghostPush(g, car) {
-    g.push(Math.round(car.x * 20) / 20, Math.round(car.y * 20) / 20, Math.round(car.z * 20) / 20,
-      Math.round(car.h * 1000) / 1000);
+    const q = car.q || { x: 0, y: Math.sin(car.h / 2), z: 0, w: Math.cos(car.h / 2) };
+    g.push(Math.round(car.x * 50) / 50, Math.round(car.y * 50) / 50, Math.round(car.z * 50) / 50,
+      Math.round(q.x * 1000) / 1000, Math.round(q.y * 1000) / 1000, Math.round(q.z * 1000) / 1000, Math.round(q.w * 1000) / 1000);
   }
-  // sample ghost at a step count (recorded every 2 steps)
   function ghostAt(g, steps, out) {
-    const n = g.length / 4;
+    const n = g.length / GS;
     let f = steps / 2;
     if (f >= n - 1) f = n - 1.0001;
     if (f < 0) f = 0;
     const i = Math.floor(f), t = f - i;
-    const a = i * 4, b = Math.min(n - 1, i + 1) * 4;
+    const a = i * GS, b = Math.min(n - 1, i + 1) * GS;
     out.x = g[a] + (g[b] - g[a]) * t;
     out.y = g[a + 1] + (g[b + 1] - g[a + 1]) * t;
     out.z = g[a + 2] + (g[b + 2] - g[a + 2]) * t;
-    let dh = g[b + 3] - g[a + 3];
-    while (dh > Math.PI) dh -= 2 * Math.PI;
-    while (dh < -Math.PI) dh += 2 * Math.PI;
-    out.h = g[a + 3] + dh * t;
+    let s = g[a + 3] * g[b + 3] + g[a + 4] * g[b + 4] + g[a + 5] * g[b + 5] + g[a + 6] * g[b + 6] < 0 ? -1 : 1;
+    let qx = g[a + 3] + (s * g[b + 3] - g[a + 3]) * t, qy = g[a + 4] + (s * g[b + 4] - g[a + 4]) * t;
+    let qz = g[a + 5] + (s * g[b + 5] - g[a + 5]) * t, qw = g[a + 6] + (s * g[b + 6] - g[a + 6]) * t;
+    const m = Math.hypot(qx, qy, qz, qw) || 1;
+    out.q = { x: qx / m, y: qy / m, z: qz / m, w: qw / m };
+    const q = out.q;
+    out.h = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
     out.done = steps / 2 >= n - 1;
     return out;
   }
 
-  const api = { START, DT, TRACKS, buildTrack, newCar, step, respawn, botInput, runBot, ghostPush, ghostAt,
+  const api = { botStuck, START, DT, TRACKS, buildTrack, buildWorld, newCar, step, respawn, botInput, runBot, ghostPush, ghostAt, GS, TUNE, WH, RIDE,
     terrainHeight, gridSample, rng, F_GAP, F_BOOST, F_ICE, nearestGlobal, roadInfo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SIM = api;

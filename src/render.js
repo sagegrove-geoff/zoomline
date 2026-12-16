@@ -417,8 +417,16 @@
     const wheels = [];
     const wheel = (x, y, z, r, w) => {
       const wg = new T.Group();
-      const t = new T.Mesh(new T.CylinderGeometry(r, r, w, 8), wheelM); t.rotation.z = Math.PI / 2; wg.add(t);
-      const c = new T.Mesh(new T.CylinderGeometry(r * 0.55, r * 0.55, w + 0.04, 6), rim); c.rotation.z = Math.PI / 2; wg.add(c);
+      const t = new T.Mesh(new T.CylinderGeometry(r, r, w, 12), wheelM); t.rotation.z = Math.PI / 2; wg.add(t);
+      const c = new T.Mesh(new T.CylinderGeometry(r * 0.62, r * 0.62, w + 0.02, 10), rim); c.rotation.z = Math.PI / 2; wg.add(c);
+      if (!ghost) {
+        const hub = new T.Mesh(new T.CylinderGeometry(r * 0.16, r * 0.16, w + 0.06, 6), wheelM); hub.rotation.z = Math.PI / 2; wg.add(hub);
+        for (let k = 0; k < 5; k++) {
+          const sp = new T.Mesh(new T.BoxGeometry(w + 0.04, r * 0.09, r * 0.5), wheelM);
+          sp.position.set(0, Math.cos(k * Math.PI * 2 / 5) * r * 0.36, Math.sin(k * Math.PI * 2 / 5) * r * 0.36);
+          sp.rotation.x = k * Math.PI * 2 / 5 - Math.PI / 2; wg.add(sp);
+        }
+      }
       wg.position.set(x, y, z); g.add(wg); wheels.push(wg);
     };
     const b = design.body;
@@ -446,26 +454,24 @@
     };
     let wr = 0.42, wx = 0.98, wz = [1.4, -1.35], wy = 0.42, ww = 0.42;
     if (b === 'open') {
-      const body = [[-2.0, .42, .34, .3, .72], [-1.2, .48, .4, .28, .78], [-0.2, .52, .42, .28, .76], [0.8, .4, .28, .3, .6], [1.9, .2, .13, .32, .44], [2.3, .1, .07, .34, .39]];
+      // Low open-wheel wedge: long tapered body, side pods, white top stripe, exposed wheels
+      const body = [[-2.15, .55, .45, .30, .62], [-1.6, .62, .52, .26, .78], [-0.6, .62, .5, .24, .8], [0.4, .5, .36, .24, .62], [1.4, .34, .22, .26, .46], [2.3, .16, .08, .28, .34]];
       loft(body, paint);
-      loft([[-1.35, .88, .8, .3, .6], [0.25, .9, .8, .3, .6], [0.75, .55, .5, .33, .52]], design.pattern === 'twotone' ? accent : paint);
-      loft([[-2.05, .24, .12, .7, .86], [-0.75, .3, .16, .74, 1.12], [-0.5, .26, .1, .74, 1.08]], paint);
-      if (design.pattern === 'stripe') loft(body.slice(1).map((q) => [q[0], .14, .14, q[4] + 0.005, q[4] + 0.02]), accent);
-      if (design.pattern === 'side') { box(0.05, 0.1, 1.5, accent, -0.9, 0.5, -0.5); box(0.05, 0.1, 1.5, accent, 0.9, 0.5, -0.5); }
-      box(0.56, 0.1, 1.0, dark, 0, 0.78, -0.05);
-      const helmet = new T.Mesh(new T.IcosahedronGeometry(0.25, 0), accent); helmet.position.set(0, 1.0, -0.3); g.add(helmet);
-      box(0.36, 0.1, 0.08, glass, 0, 1.02, -0.07);
-      // wings
-      box(2.1, 0.07, 0.5, accent, 0, 0.26, 2.15); box(0.06, 0.3, 0.6, dark, -1.05, 0.34, 2.12); box(0.06, 0.3, 0.6, dark, 1.05, 0.34, 2.12);
-      box(1.9, 0.09, 0.5, accent, 0, 1.2, -2.15); box(1.9, 0.06, 0.3, accent, 0, 1.0, -2.2);
-      box(0.06, 0.55, 0.6, dark, -0.95, 1.05, -2.15); box(0.06, 0.55, 0.6, dark, 0.95, 1.05, -2.15);
-      box(0.1, 0.5, 0.2, dark, -0.25, 0.85, -2.0); box(0.1, 0.5, 0.2, dark, 0.25, 0.85, -2.0);
-      // suspension arms
-      for (const z of [1.45, -1.4]) for (const sd of [-1, 1]) {
-        box(0.6, 0.05, 0.08, dark, sd * 0.72, 0.55, z + 0.12); box(0.6, 0.05, 0.08, dark, sd * 0.72, 0.42, z - 0.12);
+      loft([[-0.95, .9, .82, .26, .56], [0.35, .9, .82, .26, .52], [0.85, .55, .5, .28, .42]], design.pattern === 'twotone' ? accent : paint);
+      loft([[-0.8, .3, .2, .76, .9], [0.05, .28, .13, .68, .82], [0.32, .2, .05, .63, .66]], mat('#1b2433'));
+      if (design.pattern !== 'solid' && design.pattern !== 'twotone') {
+        loft(body.map((q) => [q[0], .13, .13, q[4] + 0.004, q[4] + 0.022]), accent);
       }
-      box(0.3, 0.1, 0.06, tail, 0, 0.5, -2.05);
-      wr = 0.5; wy = 0.5; wx = 1.08; wz = [1.45, -1.4]; ww = 0.5;
+      if (design.pattern === 'side') { box(0.04, 0.07, 1.6, accent, -0.91, 0.45, -0.2); box(0.04, 0.07, 1.6, accent, 0.91, 0.45, -0.2); }
+      if (design.pattern === 'twotone') loft(body.map((q) => [q[0], .13, .13, q[4] + 0.004, q[4] + 0.022]), paint);
+      box(1.15, 0.05, 0.28, dark, 0, 0.64, -2.12);            // small rear lip
+      box(0.9, 0.12, 0.05, dark, 0, 0.36, -2.17);              // diffuser
+      box(0.36, 0.08, 0.05, tail, 0, 0.5, -2.17);
+      // suspension arms out to each wheel
+      for (const z of [1.42, -1.42]) for (const sd of [-1, 1]) {
+        box(0.5, 0.04, 0.06, dark, sd * 0.76, 0.52, z + 0.1); box(0.5, 0.04, 0.06, dark, sd * 0.76, 0.4, z - 0.1);
+      }
+      wr = 0.46; wy = 0.46; wx = 1.0; wz = [1.42, -1.42]; ww = 0.48;
     } else if (b === 'gt') {
       const body = [[-2.25, .98, .9, .32, .82], [-1.7, 1.02, .94, .28, .86], [-0.2, 1.02, .95, .26, .8], [1.2, 1.0, .9, .26, .66], [2.0, .9, .72, .3, .5], [2.35, .75, .55, .34, .42]];
       loft(body, paint);
@@ -539,9 +545,10 @@
       x.fillText(String(design.number).slice(0, 2), 32, 35);
       const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
       const dm = new T.MeshBasicMaterial({ map: tex, transparent: true });
-      const top = { open: 0.79, gt: 0.75, racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
-      const zz = { open: 1.05, gt: 1.5, racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
-      const d1 = new T.Mesh(new T.PlaneGeometry(0.9, 0.9), dm); d1.rotation.x = -Math.PI / 2; d1.position.set(0, top + 0.01, zz);
+      const top = { open: 0.775, gt: 0.75, racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
+      const zz = { open: -1.45, gt: 1.5, racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
+      const ds = b === 'open' ? 0.62 : 0.9;
+      const d1 = new T.Mesh(new T.PlaneGeometry(ds, ds), dm); d1.rotation.x = -Math.PI / 2; d1.position.set(0, top + 0.01, zz);
       g.add(d1);
     }
     g.userData.wheels = wheels;
