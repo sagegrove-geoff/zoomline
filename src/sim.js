@@ -23,60 +23,60 @@
   // opts: y (height at end), gap, boost, ice
   const TRACKS = [
     {
-      id: 'meadow', name: 'Sunny Meadows', blurb: 'Rolling hills and easy curves. Learn the ropes.',
-      theme: 'meadow', width: 16, hills: 30, seed: 11,
+      id: 'meadow', name: 'Sunny Meadows', blurb: 'Rolling hills and swoopy curves. Learn to roll.',
+      theme: 'meadow', width: 12, seed: 11,
       cmds: [
-        ['S', 70], ['R', 60, 60], ['S', 50, { y: 3 }], ['L', 100, 45], ['S', 40],
-        ['L', 50, 70, { y: 6 }], ['S', 70, { y: 2 }], ['R', 130, 50], ['S', 60, { y: 0 }],
-        ['L', 80, 55], ['S', 40, { boost: 1 }], ['S', 50], ['R', 60, 80], ['S', 90]
+        ['S', 50], ['S', 40, { y: -6 }], ['R', 70, 45], ['S', 40, { y: -2 }], ['L', 110, 38, { y: -8 }], ['S', 40],
+        ['L', 50, 60, { y: -4 }], ['S', 50, { y: -10 }], ['R', 140, 40, { y: -12 }], ['S', 40, { boost: 1 }],
+        ['S', 30, { y: -9 }], ['L', 80, 45], ['S', 40, { y: -16 }], ['R', 60, 60], ['S', 60, { y: -18 }]
       ]
     },
     {
-      id: 'canyon', name: 'Canyon Run', blurb: 'Red rock hairpins and a jump over the river.',
-      theme: 'canyon', width: 15, hills: 70, seed: 22,
+      id: 'canyon', name: 'Canyon Run', blurb: 'Red rock hairpins and a leap over the river.',
+      theme: 'canyon', width: 12, seed: 22,
       cmds: [
-        ['S', 60], ['L', 90, 38], ['S', 50], ['R', 160, 26], ['S', 40],
-        ['S', 40], ['S', 36, { y: 5, ramp: 1 }], ['S', 22, { y: 1, gap: 1 }], ['S', 60, { y: 0 }],
-        ['L', 70, 45], ['S', 40], ['R', 90, 30], ['L', 90, 30], ['S', 50, { boost: 1 }],
-        ['S', 30], ['R', 70, 50], ['L', 40, 60], ['S', 80]
+        ['S', 50, { y: -4 }], ['L', 90, 34], ['S', 40, { y: -8 }], ['R', 170, 24], ['S', 30],
+        ['S', 30, { boost: 1 }], ['S', 18, { y: -4, ramp: 1 }], ['S', 11, { y: -10, gap: 1 }], ['S', 50, { y: -12 }],
+        ['L', 80, 40], ['S', 30], ['R', 90, 26, { y: -16 }], ['L', 90, 26], ['S', 40, { boost: 1 }],
+        ['S', 30, { y: -20 }], ['R', 80, 40], ['L', 50, 50], ['S', 70, { y: -24 }]
       ]
     },
     {
-      id: 'frost', name: 'Frosty Peaks', blurb: 'Climb the mountain. Watch out for ice!',
-      theme: 'frost', width: 15, hills: 90, seed: 33,
+      id: 'frost', name: 'Frosty Peaks', blurb: 'Down the mountain. Watch out for ice!',
+      theme: 'frost', width: 12, seed: 33,
       cmds: [
-        ['S', 60, { y: 6 }], ['L', 80, 50, { y: 14 }], ['S', 50], ['R', 110, 40, { ice: 1 }],
-        ['S', 60, { y: 22 }], ['R', 60, 50], ['S', 30, { y: 22 }], ['S', 40, { y: 28, ramp: 1 }], ['S', 24, { y: 21, gap: 1 }],
-        ['S', 70, { y: 14 }], ['L', 120, 36, { ice: 1 }], ['S', 50, { y: 8, boost: 1 }],
-        ['R', 90, 34], ['L', 60, 50, { y: 4 }], ['S', 40], ['R', 40, 80, { y: 0 }], ['S', 80]
+        ['S', 50, { y: -6 }], ['L', 80, 45, { y: -12 }], ['S', 40], ['R', 110, 36, { ice: 1 }],
+        ['S', 50, { y: -20 }], ['R', 60, 45], ['S', 30, { boost: 1 }], ['S', 18, { y: -17, ramp: 1 }], ['S', 12, { y: -24, gap: 1 }],
+        ['S', 60, { y: -30 }], ['L', 120, 32, { ice: 1 }], ['S', 40, { y: -34, boost: 1 }],
+        ['R', 90, 30], ['L', 60, 45, { y: -40 }], ['S', 30], ['R', 40, 70, { y: -42 }], ['S', 70]
       ]
     },
     {
-      id: 'city', name: 'Neon City', blurb: 'Night streets, sharp corners and a highway leap.',
-      theme: 'city', width: 14, hills: 0, seed: 44,
+      id: 'city', name: 'Neon City', blurb: 'Night streets, tight corners and a highway leap.',
+      theme: 'city', width: 12, seed: 44,
       cmds: [
-        ['S', 80], ['R', 90, 18], ['S', 60], ['L', 90, 18], ['S', 40, { boost: 1 }], ['S', 40],
-        ['L', 90, 22], ['S', 50, { y: 8 }], ['S', 40, { y: 14, ramp: 1 }], ['S', 24, { y: 8, gap: 1 }],
-        ['S', 50, { y: 0 }], ['R', 90, 20], ['S', 50], ['R', 90, 20], ['L', 90, 24],
-        ['S', 40, { boost: 1 }], ['S', 30], ['L', 90, 30], ['S', 60], ['R', 45, 40], ['S', 80]
+        ['S', 60], ['R', 90, 20], ['S', 50], ['L', 90, 20], ['S', 30, { boost: 1 }], ['S', 30],
+        ['L', 90, 24], ['S', 40, { y: 8 }], ['S', 30, { boost: 1 }], ['S', 18, { y: 12, ramp: 1 }], ['S', 11, { y: 5, gap: 1 }],
+        ['S', 40, { y: 0 }], ['R', 90, 22], ['S', 40], ['R', 90, 22], ['L', 90, 26],
+        ['S', 30, { boost: 1 }], ['S', 30], ['L', 90, 30], ['S', 50, { y: -6 }], ['R', 45, 40], ['S', 70, { y: -8 }]
       ]
     },
     {
-      id: 'sky', name: 'Sky Rails', blurb: 'A road in the clouds. Fall off and you drop!',
-      theme: 'sky', width: 13, hills: 0, seed: 55, noGround: true,
+      id: 'sky', name: 'Sky Rails', blurb: 'Open roads in the clouds. Fall off and you drop!',
+      theme: 'sky', width: 13, seed: 55,
       cmds: [
-        ['S', 60], ['L', 90, 45, { y: 6 }], ['S', 40, { boost: 1 }], ['S', 40],
-        ['S', 36, { y: 11, ramp: 1 }], ['S', 22, { y: 5, gap: 1 }], ['S', 80, { y: 0 }], ['R', 180, 36],
-        ['S', 50, { y: -6 }], ['L', 90, 34], ['S', 30, { boost: 1 }], ['S', 40],
-        ['S', 40, { y: -1, ramp: 1 }], ['S', 22, { y: -7, gap: 1 }], ['S', 80, { y: -8 }],
-        ['R', 120, 34, { y: -2 }], ['L', 120, 34, { y: 4 }], ['S', 40, { boost: 1 }], ['S', 40],
-        ['S', 40, { y: 9, ramp: 1 }], ['S', 24, { y: 3, gap: 1 }], ['S', 70, { y: 2 }],
-        ['L', 70, 50], ['S', 90]
+        ['S', 50], ['L', 90, 45, { y: -6 }], ['S', 30, { boost: 1 }], ['S', 30, { open: 1 }],
+        ['S', 18, { y: -3, ramp: 1, open: 1 }], ['S', 11, { y: -9, gap: 1 }], ['S', 50, { y: -12 }], ['R', 180, 34, { y: -16 }],
+        ['S', 40, { y: -20, open: 1 }], ['L', 90, 32], ['S', 30, { boost: 1 }], ['S', 30],
+        ['S', 18, { y: -17, ramp: 1 }], ['S', 11, { y: -24, gap: 1 }], ['S', 60, { y: -28, open: 1 }],
+        ['R', 120, 34, { y: -32 }], ['L', 120, 34, { y: -36 }], ['S', 30, { boost: 1 }], ['S', 30],
+        ['S', 18, { y: -33, ramp: 1 }], ['S', 12, { y: -40, gap: 1 }], ['S', 60, { y: -42, open: 1 }],
+        ['L', 70, 50], ['S', 80, { y: -46 }]
       ]
     }
   ];
 
-  const F_GAP = 1, F_BOOST = 2, F_ICE = 4, F_RAMP = 8;
+  const F_GAP = 1, F_BOOST = 2, F_ICE = 4, F_RAMP = 8, F_OPEN = 16;
 
   function buildTrack(def) {
     const px = [], py = [], pz = [], hd = [], fl = [];
@@ -86,7 +86,7 @@
     for (const c of [['S', 17]].concat(def.cmds)) {
       const kind = c[0];
       const o = (kind === 'S' ? c[2] : c[3]) || {};
-      const f = (o.gap ? F_GAP : 0) | (o.boost ? F_BOOST : 0) | (o.ice ? F_ICE : 0) | (o.ramp ? F_RAMP : 0);
+      const f = (o.gap ? F_GAP : 0) | (o.boost ? F_BOOST : 0) | (o.ice ? F_ICE : 0) | (o.ramp ? F_RAMP : 0) | (o.open ? F_OPEN : 0);
       const y0 = y, y1 = o.y !== undefined ? o.y : y;
       let len, rad = 0, sign = 0;
       const SC = def.scale || 1.5;
@@ -111,8 +111,8 @@
       for (let i = 0; i < N; i++) {
         if (lock[i]) continue;
         let sum = 0, cnt = 0;
-        for (let k = -18; k <= 18; k++) { const j = i + k; if (j >= 0 && j < N) { sum += src[j]; cnt++; } }
-        py[i] = sum / cnt;
+        for (let k = -18; k <= 18; k++) { const j = i + k; if (j >= 0 && j < N && !(fl[j] & F_GAP)) { sum += src[j]; cnt++; } }
+        if (cnt) py[i] = sum / cnt;
       }
     }
     const tr = {
@@ -251,355 +251,242 @@
     return { lat, along, ry };
   }
 
-  // ---------- car physics ----------
-  // v5: a real rigid-body car on raycast suspension (cannon-es RaycastVehicle, a port of the
-  // Bullet raycast vehicle). The car has four sprung wheels, can pitch, roll, flip, bounce
-  // off the barrier walls, and can be rotated in the air.
-  function getC() {
-    if (root.CANNON) return root.CANNON;
-    if (typeof require !== 'undefined') return require('./cannon.cjs.js');
-    throw new Error('physics engine missing');
-  }
+  // ---------- ball physics ----------
+  // A rolling ball in a curved channel. The road's cross-section is a flat floor with
+  // quarter-pipe walls on both sides (no walls on "open" parts), so the ball can ride up
+  // the walls in corners and fly off the edge if it goes over the top.
   const START = 26;
-  const MASS = 150;
-  const RIDE = 0.62;          // chassis centre height above the ground at rest
-  const WALL = 1.2;           // barrier inner face, beyond the road half width
-  const WH = { r: 0.46, rest: 0.34, fx: 1.0, fz: 1.42, rz: -1.42, cy: 0.06 };
+  const BALL_R = 1.0;
+  const WALL_R = 3.6;           // radius of the curved side walls
+  const RIM = 0.7;              // flat top of the wall
   const TUNE = {
-    acc: 19,        // m/s^2 engine
-    drag: 0.0016,   // per unit mass, * v^2
-    brake: 30,      // m/s^2 braking
-    rev: 12,        // reverse accel
-    revMax: 14,     // reverse top speed m/s
-    boost: 24,      // extra m/s^2 on boost pads
-    down: 0.0022,   // downforce per unit mass * v^2 (when wheels touch)
-    slip: 3.2,      // tyre friction (multiplied by the wheel load)
-    slipIce: 1.15,
-    steer: 0.42,    // max wheel angle at rest
-    steerFall: 16,  // speed (m/s) where steering halves
-    air: 8        // air rotation control
+    grav: 22,      // gravity m/s^2
+    acc: 20,       // push from the keys on the ground
+    air: 7,        // push from the keys in the air
+    drag: 0.0135,  // air drag * v^2 (top speed on the flat ~ 38 m/s)
+    roll: 0.6,     // rolling resistance m/s^2
+    jump: 9.5,     // jump speed
+    boost: 34,     // boost pad push
+    iceAcc: 0.35,  // push on ice (fraction)
+    bounce: 0.28,  // bounciness on hard landings
+    wall: 9        // extra slowing while riding up a wall
   };
+  const SUB = 4, sdt = DT / SUB;
 
-  function surfaceQuad(tr, i, lat, dy) {
-    const h = tr.hd[i];
-    return [tr.px[i] - Math.cos(h) * lat, tr.py[i] + dy, tr.pz[i] + Math.sin(h) * lat];
-  }
-  // The engine's built-in triangle lookup is slow for long thin road strips, so each mesh
-  // keeps a plain list of triangle boxes and checks those instead (same results, much faster).
-  function fastMesh(tm) {
-    const n = tm.indices.length / 3, bb = new Float32Array(n * 6), V = tm.vertices, I = tm.indices;
-    for (let t = 0; t < n; t++) {
-      const o = t * 6;
-      bb[o] = bb[o + 1] = bb[o + 2] = 1e9; bb[o + 3] = bb[o + 4] = bb[o + 5] = -1e9;
-      for (let j = 0; j < 3; j++) {
-        const vi = I[t * 3 + j] * 3;
-        for (let a = 0; a < 3; a++) { bb[o + a] = Math.min(bb[o + a], V[vi + a] - 0.01); bb[o + 3 + a] = Math.max(bb[o + 3 + a], V[vi + a] + 0.01); }
-      }
-    }
-    const query = (lx, ly, lz, ux, uy, uz, result) => {
-      result.length = 0;
-      for (let t = 0; t < n; t++) {
-        const o = t * 6;
-        if (bb[o] > ux || bb[o + 3] < lx || bb[o + 1] > uy || bb[o + 4] < ly || bb[o + 2] > uz || bb[o + 5] < lz) continue;
-        result.push(t);
-      }
-      return result;
-    };
-    tm.getTrianglesInAABB = (aabb, result) => query(aabb.lowerBound.x, aabb.lowerBound.y, aabb.lowerBound.z,
-      aabb.upperBound.x, aabb.upperBound.y, aabb.upperBound.z, result);
-    tm.tree = {
-      rayQuery(ray, tf, result) {
-        const p = tf.position, f = ray.from, t = ray.to;
-        return query(Math.min(f.x, t.x) - p.x, Math.min(f.y, t.y) - p.y, Math.min(f.z, t.z) - p.z,
-          Math.max(f.x, t.x) - p.x, Math.max(f.y, t.y) - p.y, Math.max(f.z, t.z) - p.z, result);
-      }
-    };
-    return tm;
-  }
-  function buildWorld(tr) {
-    if (tr.world) return tr.world;
-    const C = getC();
-    const w = new C.World({ gravity: new C.Vec3(0, -GRAV, 0) });
-    w.broadphase = new C.SAPBroadphase(w);
-    w.solver.iterations = 10;
-    w.defaultContactMaterial.friction = 0.0;
-    w.defaultContactMaterial.restitution = 0.0;
-    const N = tr.N, W = tr.hw + WALL, CH = 32;
-    for (let s = 0; s < N - 1; s += CH) {
-      const e = Math.min(N - 1, s + CH);
-      const ox = tr.px[s], oy = tr.py[s], oz = tr.pz[s];
-      // two meshes per chunk: the road (wheels ride on it) and the barriers (wheels ignore them)
-      for (const part of ['road', 'wall']) {
-        const V = [], I = [];
-        const add = (p) => { V.push(p[0] - ox, p[1] - oy, p[2] - oz); return V.length / 3 - 1; };
-        const quad = (a, b, c, d) => {
-          // a,b at sample i; c,d at sample i+1. Road faces point up for the wheel rays.
-          const ax = V[a * 3], az = V[a * 3 + 2];
-          const ux = V[b * 3] - ax, uz = V[b * 3 + 2] - az, vx = V[c * 3] - ax, vz = V[c * 3 + 2] - az;
-          if (uz * vx - ux * vz > 0) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d);
-        };
-        for (let i = s; i < e; i++) {
-          if ((tr.fl[i] | tr.fl[i + 1]) & F_GAP) continue;
-          if (part === 'road') {
-            quad(add(surfaceQuad(tr, i, -W, 0)), add(surfaceQuad(tr, i, W, 0)), add(surfaceQuad(tr, i + 1, -W, 0)), add(surfaceQuad(tr, i + 1, W, 0)));
-          } else {
-            for (const lat of [-W, W]) {
-              const a = add(surfaceQuad(tr, i, lat, -0.7)), b = add(surfaceQuad(tr, i, lat, 1.7));
-              const c = add(surfaceQuad(tr, i + 1, lat, -0.7)), d = add(surfaceQuad(tr, i + 1, lat, 1.7));
-              I.push(a, b, c, b, d, c);
-            }
-          }
-        }
-        if (!I.length) continue;
-        const b = new C.Body({ mass: 0, type: C.Body.STATIC, collisionFilterGroup: part === 'road' ? 1 : 2 });
-        b.addShape(fastMesh(new C.Trimesh(V, I)));
-        b.position.set(ox, oy, oz);
-        w.addBody(b);
-      }
-    }
-    // wheel rays only see the road, never the barriers (so cars can't drive up walls)
-    const rayOpts = { skipBackfaces: true, collisionFilterMask: 1 };
-    w.rayTest = function (from, to, result) { return this.raycastClosest(from, to, rayOpts, result); };
-    tr.world = w;
-    return w;
-  }
-
-  function makeVehicle(tr) {
-    const C = getC();
-    const w = buildWorld(tr);
-    if (tr._veh) { tr._veh.removeFromWorld(w); w.removeBody(tr._veh.chassisBody); tr._veh = null; }
-    const ch = new C.Body({ mass: MASS });
-    for (const z of [-1.25, 0, 1.25]) ch.addShape(new C.Sphere(0.42), new C.Vec3(0, 0.22, z));
-    // bumpers around the wheels so the tyres can't poke through the barriers
-    for (const x of [-WH.fx, WH.fx]) for (const z of [WH.fz, WH.rz]) ch.addShape(new C.Sphere(0.3), new C.Vec3(x * 1.05, 0.1, z));
-    // a low, wide racing car is much harder to roll over than a ball: raise roll and pitch inertia
-    ch.inertia.set(ch.inertia.x * 2.2, ch.inertia.y, ch.inertia.z * 5);
-    ch.invInertia.set(1 / ch.inertia.x, 1 / ch.inertia.y, 1 / ch.inertia.z);
-    ch.updateInertiaWorld(true);
-    ch.angularDamping = 0.25;
-    ch.linearDamping = 0;
-    ch.allowSleep = false;
-    w.addBody(ch);
-    const veh = new C.RaycastVehicle({ chassisBody: ch, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
-    const base = {
-      radius: WH.r, directionLocal: new C.Vec3(0, -1, 0), suspensionStiffness: 55, suspensionRestLength: WH.rest,
-      frictionSlip: TUNE.slip, dampingRelaxation: 4.2, dampingCompression: 6, maxSuspensionForce: 1e6,
-      rollInfluence: 0.01, axleLocal: new C.Vec3(-1, 0, 0), maxSuspensionTravel: 0.4,
-      customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true
-    };
-    for (const [x, z] of [[-WH.fx, WH.fz], [WH.fx, WH.fz], [-WH.fx, WH.rz], [WH.fx, WH.rz]]) {
-      veh.addWheel(Object.assign({}, base, { chassisConnectionPointLocal: new C.Vec3(x, WH.cy, z) }));
-    }
-    veh.addToWorld(w);
-    tr._veh = veh;
-    return veh;
-  }
-
-  function placeBody(tr, car, idx) {
-    const ch = car._veh.chassisBody;
-    const h = tr.hd[idx];
-    ch.position.set(tr.px[idx], tr.py[idx] + RIDE + 0.05, tr.pz[idx]);
-    ch.quaternion.setFromAxisAngle(new (getC().Vec3)(0, 1, 0), h);
-    ch.velocity.set(0, 0, 0); ch.angularVelocity.set(0, 0, 0);
-    ch.force.set(0, 0, 0); ch.torque.set(0, 0, 0);
-    ch.previousPosition.copy(ch.position); ch.interpolatedPosition.copy(ch.position);
-    for (const wi of car._veh.wheelInfos) { wi.suspensionLength = WH.rest; wi.deltaRotation = 0; wi.engineForce = 0; wi.brake = 0; }
-    readBody(tr, car);
-    car.grounded = true; car.contacts = 4; // placed on the road: wheels touch it
-  }
-
-  function readBody(tr, car) {
-    const ch = car._veh.chassisBody, q = ch.quaternion, p = ch.position;
-    // body axes
-    const fx = 2 * (q.x * q.z + q.w * q.y), fy = 2 * (q.y * q.z - q.w * q.x), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
-    const ux = 2 * (q.x * q.y - q.w * q.z), uy = 1 - 2 * (q.x * q.x + q.z * q.z), uz = 2 * (q.y * q.z + q.w * q.x);
-    car.up = uy;
-    car.x = p.x - ux * RIDE; car.y = p.y - uy * RIDE; car.z = p.z - uz * RIDE;
-    car.h = Math.atan2(fx, fz);
-    car.pitch = Math.asin(clamp(fy, -1, 1));
-    car.q = car.q || { x: 0, y: 0, z: 0, w: 1 };
-    car.q.x = q.x; car.q.y = q.y; car.q.z = q.z; car.q.w = q.w;
-    car.vx = ch.velocity.x; car.vy = ch.velocity.y; car.vz = ch.velocity.z;
-    car.r = ch.angularVelocity.y;
-    const ws = car._veh.wheelInfos;
-    let n = 0;
-    for (let k = 0; k < 4; k++) { if (ws[k].isInContact) n++; car.wheels[k] = WH.rest - ws[k].suspensionLength - 0.118; }
-    car.grounded = n > 0; car.contacts = n;
-  }
-
+  function fw(tr) { return tr.hw; }
   function newCar(tr, idx) {
     idx = idx || START;
     const car = {
-      x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0,
+      x: 0, y: 0, z: 0, h: 0, vx: 0, vy: 0, vz: 0, q: { x: 0, y: 0, z: 0, w: 1 },
       idx, grounded: true, surf: 'road', cp: 0, steps: 0, finished: false, lastCp: idx, lat: 0,
-      fallen: false, pitch: 0, roll: 0, steerVis: 0, cpTimes: [], wheels: [0, 0, 0, 0], flipT: 0, drift: 0
+      fallen: false, pitch: 0, steerVis: 0, cpTimes: [], drift: 0, jumpCd: 0, airT: 0, nx: 0, ny: 1, nz: 0
     };
-    Object.defineProperty(car, '_veh', { value: makeVehicle(tr), enumerable: false, writable: true });
-    placeBody(tr, car, idx);
+    place(tr, car, idx);
     return car;
   }
+  function place(tr, car, idx) {
+    car.x = tr.px[idx]; car.y = tr.py[idx] + BALL_R; car.z = tr.pz[idx]; car.h = tr.hd[idx];
+    car.vx = car.vy = car.vz = 0; car.idx = idx; car.grounded = true; car.jumpCd = 0; car.airT = 0;
+  }
   function respawn(tr, car) {
-    const idx = car.lastCp;
-    car.idx = idx; car.steerVis = 0; car.fallen = false; car.flipT = 0;
-    placeBody(tr, car, idx);
+    car.fallen = false; car.steerVis = 0;
+    place(tr, car, car.lastCp);
   }
 
-  // input: {up, down, left, right, hb}  steer: -1 left .. +1 right (analog ok)
+  // Push the ball out of the channel surface. Returns true if touching.
+  const _n = [0, 0, 0];
+  function collide(tr, car, i, res) {
+    const fl = tr.fl[i];
+    if (fl & F_GAP) return false;
+    const h = tr.hd[i];
+    const fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h), rz = Math.sin(h);
+    const dx = car.x - tr.px[i], dz = car.z - tr.pz[i];
+    const along = dx * fx + dz * fz;
+    let j = clamp(i + (along >= 0 ? 1 : -1), 0, tr.N - 1);
+    if (tr.fl[j] & F_GAP) j = i;
+    const t = Math.min(1, Math.abs(along));
+    const ry = tr.py[i] + (tr.py[j] - tr.py[i]) * t;
+    // slope along the track: tilt the local "up"
+    const sl = j === i ? 0 : (tr.py[j] - tr.py[i]) * (along >= 0 ? 1 : -1);
+    let ux = -sl * fx, uy = 1, uz = -sl * fz;
+    const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+    const L = dx * rx + dz * rz;
+    const Y = (car.y - ry) * uy;
+    const a = Math.abs(L), s = L < 0 ? -1 : 1, F = fw(tr), r = BALL_R;
+    const open = fl & F_OPEN;
+    let nl = 0, ny = 0, pen = 0;
+    if (a <= F || (open && a <= F + WALL_R)) {
+      if (Y < r && Y > -1.6) { nl = 0; ny = 1; pen = r - Y; }
+    } else if (!open && a <= F + WALL_R + 0.2) {
+      // inside the curved wall: centre of the arc at (F, WALL_R)
+      const cx = a - F, cy = Y - WALL_R;
+      if (cy <= 0) {
+        const d = Math.hypot(cx, cy) || 1e-6;
+        if (d > WALL_R - r && d < WALL_R + 1.2) { nl = -cx / d; ny = -cy / d; pen = d - (WALL_R - r); }
+      } else if (cx > WALL_R - r && cx < WALL_R + 0.3) {
+        // vertical lip above the arc
+        nl = -1; ny = 0; pen = cx - (WALL_R - r);
+      }
+    } else if (!open && a <= F + WALL_R + RIM + r) {
+      // flat rim on top of the wall
+      const top = WALL_R + 0.25;
+      if (Y < top + r && Y > top - 0.6) { nl = 0; ny = 1; pen = top + r - Y; }
+    }
+    if (pen <= 0) return false;
+    // lateral normal points back toward the middle on the wall
+    const nxw = nl * s * rx + ny * ux, nyw = ny * uy, nzw = nl * s * rz + ny * uz;
+    const nn = Math.hypot(nxw, nyw, nzw);
+    res[0] = nxw / nn; res[1] = nyw / nn; res[2] = nzw / nn;
+    car.x += res[0] * pen; car.y += res[1] * pen; car.z += res[2] * pen;
+    return true;
+  }
+
+  // input: {up, down, left, right, jump}  or analog {fwd, steer}
   function step(tr, car, inp) {
     if (car.finished) return;
     car.steps++;
-    const C = getC();
-    const veh = car._veh, ch = veh.chassisBody, w = tr.world;
+    const fwdIn = clamp((inp.up ? 1 : 0) - (inp.down ? 1 : 0) + (inp.fwd || 0), -1, 1);
     const steerIn = clamp((inp.right ? 1 : 0) - (inp.left ? 1 : 0) + (inp.steer || 0), -1, 1);
     car.steerVis += clamp(steerIn - car.steerVis, -DT * 8, DT * 8);
-    const steer = car.steerVis;
-    const q = ch.quaternion;
-    const fx = 2 * (q.x * q.z + q.w * q.y), fy = 2 * (q.y * q.z - q.w * q.x), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
-    const v = ch.velocity;
-    const u = v.x * fx + v.y * fy + v.z * fz;    // forward speed
-    const spd = v.length();
-    const fl = tr.fl[car.idx];
-    const ice = fl & F_ICE, boost = fl & F_BOOST;
-    // engine / brakes (force on each wheel touching the ground)
-    let acc = 0;
-    if (inp.up) acc += TUNE.acc;
-    if (inp.down) acc -= u > 1 ? TUNE.brake : (u > -TUNE.revMax ? TUNE.rev : 0);
-    if (inp.up && inp.down) acc = u > 1 ? -TUNE.brake * 0.5 : 0;
-    if (boost && car.grounded) acc += TUNE.boost;
-    // Drive and brake forces push the car at its centre of mass (stable, arcade-style),
-    // scaled by how many wheels touch the road. Tyres still give all the cornering grip.
-    const nC = car.contacts || 0;
-    const F = MASS * acc * nC / 4;
-    ch.force.x += fx * F; ch.force.y += fy * F; ch.force.z += fz * F;
-    for (let k = 0; k < 4; k++) {
-      const wi = veh.wheelInfos[k];
-      // rear tyres grip a bit more than the fronts so the car stays stable (no spin-outs)
-      wi.frictionSlip = (ice ? TUNE.slipIce : TUNE.slip) * (k < 2 ? 1 : (inp.hb ? 0.45 : 1.25));
-      veh.applyEngineForce(0, k);
-      veh.setBrake(!inp.up && !inp.down && Math.abs(u) < 1.5 ? 6 : 0, k);
+    const fl0 = tr.fl[car.idx];
+    const ice = fl0 & F_ICE, boost = fl0 & F_BOOST;
+    // the push direction follows the camera heading (which follows the ball)
+    const h = car.h, hfx = Math.sin(h), hfz = Math.cos(h), hrx = -Math.cos(h), hrz = Math.sin(h);
+    let ax = hfx * fwdIn + hrx * car.steerVis, az = hfz * fwdIn + hrz * car.steerVis;
+    const al = Math.hypot(ax, az);
+    if (al > 1) { ax /= al; az /= al; }
+    if (car.jumpCd > 0) car.jumpCd--;
+    if (inp.jump && car.grounded && car.jumpCd === 0) {
+      car.vx += car.nx * TUNE.jump; car.vy += car.ny * TUNE.jump; car.vz += car.nz * TUNE.jump;
+      car.grounded = false; car.jumpCd = 20; car.jumped = true;
     }
-    const sa = -steer * TUNE.steer / (1 + Math.abs(u) / TUNE.steerFall);
-    veh.setSteeringValue(sa, 0); veh.setSteeringValue(sa, 1);
-    // air drag (and rolling resistance when coasting)
-    const dragK = MASS * TUNE.drag * spd;
-    ch.force.x -= v.x * dragK; ch.force.y -= v.y * dragK; ch.force.z -= v.z * dragK;
-    if (car.grounded && !inp.up && Math.abs(u) > 1.5) {
-      const rr = MASS * 1.2 * Math.sign(u);
-      ch.force.x -= fx * rr; ch.force.z -= fz * rr;
-    }
-    // downforce along the car's own down axis keeps it planted at speed
-    const ux = 2 * (q.x * q.y - q.w * q.z), uy = 1 - 2 * (q.x * q.x + q.z * q.z), uz = 2 * (q.y * q.z + q.w * q.x);
-    if (car.grounded) {
-      if (nC >= 2) {
-        // tyres on the road resist rolling over (keeps the car flat after bumps and wall hits)
-        const bx = 2 * (q.x * q.z + q.w * q.y), by = 2 * (q.y * q.z - q.w * q.x), bz = 1 - 2 * (q.x * q.x + q.y * q.y);
-        const av = ch.angularVelocity, roll = av.x * bx + av.y * by + av.z * bz;
-        av.x -= bx * roll * 0.25; av.y -= by * roll * 0.25; av.z -= bz * roll * 0.25;
+    let touched = false, gn = [0, 1, 0];
+    for (let k = 0; k < SUB; k++) {
+      const A = car.grounded ? TUNE.acc * (ice ? TUNE.iceAcc : 1) : TUNE.air;
+      let px = ax * A, py = 0, pz = az * A;
+      if (car.grounded) {
+        // keep the push along the surface
+        const d = px * car.nx + pz * car.nz;
+        px -= car.nx * d; py -= car.ny * d; pz -= car.nz * d;
+        if (boost) { const bh = tr.hd[car.idx]; px += Math.sin(bh) * TUNE.boost; pz += Math.cos(bh) * TUNE.boost; }
       }
-      const df = MASS * TUNE.down * u * u;
-      ch.force.x -= ux * df; ch.force.y -= uy * df; ch.force.z -= uz * df;
-    } else {
-      // air control: W/S pitch the nose, A/D yaw
-      const pitchIn = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
-      const lx = 1 - 2 * (q.y * q.y + q.z * q.z), ly = 2 * (q.x * q.y + q.w * q.z), lz = 2 * (q.x * q.z - q.w * q.y);
-      const a = TUNE.air * DT;
-      const av = ch.angularVelocity;
-      av.x += (lx * pitchIn * a) - ux * steerIn * a; av.y += (ly * pitchIn * a) - uy * steerIn * a; av.z += (lz * pitchIn * a) - uz * steerIn * a;
-      av.x *= 0.985; av.y *= 0.985; av.z *= 0.985;
+      const sp = Math.hypot(car.vx, car.vy, car.vz);
+      const onWall = car.grounded && car.ny < 0.8;
+      const drag = TUNE.drag * sp + (car.grounded && sp > 0.1 ? (TUNE.roll + (onWall ? TUNE.wall : 0)) / sp : 0);
+      car.vx += (px - car.vx * drag) * sdt;
+      car.vy += (py - car.vy * drag - TUNE.grav) * sdt;
+      car.vz += (pz - car.vz * drag) * sdt;
+      car.x += car.vx * sdt; car.y += car.vy * sdt; car.z += car.vz * sdt;
+      // collide with the channel near the ball (two nearest cross-sections)
+      const i = nearest(tr, car.x, car.y, car.z, car.idx, 6);
+      car.idx = i;
+      let hit = false;
+      for (let pass = 0; pass < 2; pass++) {
+        if (!collide(tr, car, i, _n)) break;
+        hit = true;
+        const vn = car.vx * _n[0] + car.vy * _n[1] + car.vz * _n[2];
+        if (vn < 0) {
+          const e = vn < -7 ? TUNE.bounce : 0;
+          car.vx -= (1 + e) * vn * _n[0]; car.vy -= (1 + e) * vn * _n[1]; car.vz -= (1 + e) * vn * _n[2];
+          if (vn < -7) car.landHit = Math.max(car.landHit || 0, -vn);
+        }
+        gn[0] = _n[0]; gn[1] = _n[1]; gn[2] = _n[2];
+      }
+      if (hit) { touched = true; car.nx = gn[0]; car.ny = gn[1]; car.nz = gn[2]; }
+      car.grounded = hit || (car.grounded && k > 0 && touched);
     }
-    // two physics substeps per frame so fast cars don't pass through walls
-    // (the engine clears forces after each substep, so they are re-applied for the second one)
-    const sfx = ch.force.x, sfy = ch.force.y, sfz = ch.force.z;
-    w.step(DT / 2);
-    ch.force.set(sfx, sfy, sfz);
-    w.step(DT / 2);
-    readBody(tr, car);
-
-    let idx = nearest(tr, car.x, car.y, car.z, car.idx, 14);
-    car.idx = idx;
+    car.grounded = touched;
+    if (!touched) { car.nx = 0; car.ny = 1; car.nz = 0; car.airT++; } else car.airT = 0;
+    // heading follows the direction the ball is rolling
+    const hs = Math.hypot(car.vx, car.vz);
+    if (hs > 2.5) {
+      let d = Math.atan2(car.vx, car.vz) - car.h;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      const rate = (car.grounded ? 3.2 : 1.6) * Math.min(1, (hs - 2.5) / 8) * (fwdIn < 0 ? 0.3 : 1);
+      car.h += d * Math.min(1, rate * DT);
+    } else if (Math.abs(steerIn) > 0 && hs < 2.5) {
+      car.h -= steerIn * 2.2 * DT; // turn on the spot when stopped
+    }
+    // rolling spin for the visuals: axis = up x velocity
+    const ox = car.ny * car.vz - car.nz * car.vy, oy = car.nz * car.vx - car.nx * car.vz, oz = car.nx * car.vy - car.ny * car.vx;
+    const om = Math.hypot(ox, oy, oz);
+    if (car.grounded && om > 1e-4) {
+      const ang = om / BALL_R * DT, s2 = Math.sin(ang / 2) / om, c2 = Math.cos(ang / 2);
+      const bx = ox * s2, by = oy * s2, bz = oz * s2, q = car.q;
+      const nx = c2 * q.x + bx * q.w + by * q.z - bz * q.y;
+      const ny = c2 * q.y - bx * q.z + by * q.w + bz * q.x;
+      const nz = c2 * q.z + bx * q.y - by * q.x + bz * q.w;
+      const nw = c2 * q.w - bx * q.x - by * q.y - bz * q.z;
+      const m = Math.hypot(nx, ny, nz, nw);
+      q.x = nx / m; q.y = ny / m; q.z = nz / m; q.w = nw / m;
+    }
+    const idx = car.idx;
     const ri = roadInfo(tr, car.x, car.z, idx);
     car.lat = ri.lat;
-    const fl2 = tr.fl[idx];
-    car.surf = fl2 & F_BOOST ? 'boost' : fl2 & F_ICE ? 'ice' : 'road';
-    // safety net: if the car somehow got through a barrier while level with it, put it back
-    const lim = tr.hw + WALL - 0.3;
-    if (Math.abs(ri.lat) > lim && Math.abs(ri.lat) < tr.hw + 5 && !(fl2 & F_GAP) && car.y > ri.ry - 0.8 && car.y < ri.ry + 1.0) {
-      const hh = tr.hd[idx], rx = -Math.cos(hh), rz = Math.sin(hh), side = Math.sign(ri.lat);
-      const push = Math.abs(ri.lat) - lim;
-      ch.position.x -= rx * side * push; ch.position.z -= rz * side * push;
-      const vn = (v.x * rx + v.z * rz) * side;
-      if (vn > 0) { v.x -= rx * side * vn * 1.3; v.z -= rz * side * vn * 1.3; }
-      readBody(tr, car);
-    }
-    // sideways slide amount for skid marks
-    const sp2 = Math.hypot(car.vx, car.vz);
-    if (sp2 > 12 && car.grounded) {
-      const slip = Math.abs(Math.sin(Math.atan2(car.vx, car.vz) - car.h));
-      car.drift = clamp(slip * 5 - 0.35, 0, 1);
-    } else car.drift = 0;
-    // wall hit strength (for sounds)
-    const dv = Math.hypot(car.vx - (car._pvx || car.vx), car.vz - (car._pvz || car.vz));
-    if (dv > 4) car.wallHit = dv;
-    car._pvx = car.vx; car._pvz = car.vz;
-
-    // upside down and stuck: put it back on the road
-    if (car.up < 0.3 && sp2 < 6) car.flipT++; else car.flipT = 0;
-    // falling out
-    if (car.y < ri.ry - 10 || Math.abs(ri.lat) > 170 || car.flipT > 90 || car.y < tr.bounds.miny - 40) {
+    const fl = tr.fl[idx];
+    car.surf = fl & F_BOOST ? 'boost' : fl & F_ICE ? 'ice' : 'road';
+    car.drift = 0;
+    // fell off
+    if (car.y < ri.ry - 14 || Math.abs(ri.lat) > 120 || car.y < tr.bounds.miny - 40) {
       respawn(tr, car); car.fallen = true; car.falls = (car.falls || 0) + 1; return;
     }
     // checkpoints
+    const wide = tr.hw + WALL_R + 3;
     if (car.cp < tr.cps.length) {
       const c = tr.cps[car.cp];
-      if (idx >= c && idx <= c + 25 && Math.abs(ri.lat) < tr.hw + 4) {
+      if (idx >= c && idx <= c + 25 && Math.abs(ri.lat) < wide) {
         car.cp++; car.lastCp = c; car.cpTimes.push(car.steps);
         car.cpEvent = car.cp;
       }
-    } else if (idx >= tr.finish && Math.abs(ri.lat) < tr.hw + 4) {
+    } else if (idx >= tr.finish && Math.abs(ri.lat) < wide) {
       car.finished = true;
     }
-    void C;
   }
 
   // ---------- bot ----------
   function botInput(tr, car, skill) {
-    const sp = Math.hypot(car.vx, car.vz);
-    if (!car.grounded) {
-      // keep the car level in the air
-      return { steer: 0, up: car.pitch > 0.12, down: car.pitch < -0.18 };
-    }
-    const look = Math.round(5 + sp * 0.3);
-    const ti = Math.min(tr.N - 1, car.idx + look);
-    const tx = tr.px[ti], tz = tr.pz[ti];
-    const want = Math.atan2(tx - car.x, tz - car.z);
-    let da = want - car.h;
-    while (da > Math.PI) da -= 2 * Math.PI;
-    while (da < -Math.PI) da += 2 * Math.PI;
-    const steer = clamp(-da * 2.4 + (car.r || 0) * 0.3, -1, 1);
-    // target speed from upcoming curvature
-    let vmax = 200;
-    const horizon = Math.round(10 + sp * 1.8);
     const k = skill.k;
-    for (let j = 4; j < horizon; j += 3) {
+    const sp = Math.hypot(car.vx, car.vz);
+    const look = Math.round(7 + sp * 0.45);
+    const ti = Math.min(tr.N - 1, car.idx + look);
+    // faster drivers cut to the inside of bends
+    let bend = tr.hd[Math.min(tr.N - 1, ti + 8)] - tr.hd[Math.max(0, ti - 8)];
+    const open = tr.fl[ti] & F_OPEN;
+    const off = clamp(bend * 6, -1, 1) * tr.hw * (open ? 0.3 : 0.75) * Math.max(0, (k - 0.6) / 0.4);
+    const hh = tr.hd[ti];
+    let tx = tr.px[ti] + Math.cos(hh) * off - car.x, tz = tr.pz[ti] - Math.sin(hh) * off - car.z;
+    const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    // target speed from the bends ahead (walls let it carry a bit more)
+    let vmax = 60;
+    const horizon = Math.round(10 + sp * 1.6);
+    for (let j = 3; j < horizon; j += 3) {
       const i = Math.min(tr.N - 2, car.idx + j);
       const i2 = Math.min(tr.N - 1, i + 6);
-      const dh = Math.abs(tr.hd[i2] - tr.hd[i]) / 6;
+      let dh = tr.hd[i2] - tr.hd[i];
+      dh = Math.abs(dh) / 6;
       if (dh < 1e-4) continue;
       const R = 1 / dh;
       const ice = tr.fl[i] & F_ICE;
-      let v = Math.sqrt(R * (ice ? 11 : 52));
-      v *= k;
-      const allowed = Math.sqrt(v * v + 2 * 26 * j);
-      vmax = Math.min(vmax, allowed);
+      const v = Math.sqrt(R * (ice ? 9 : 30)) * (0.6 + 0.4 * k);
+      vmax = Math.min(vmax, Math.sqrt(v * v + 2 * 14 * j));
     }
-    const cap = 112 * Math.sqrt(k);
-    return { steer, up: sp < Math.min(vmax, cap), down: sp > vmax + 3 };
+    // slow down before jumps a little less: need speed to clear gaps
+    for (let j = 0; j < 40; j++) { const i = Math.min(tr.N - 1, car.idx + j); if (tr.fl[i] & (F_GAP | F_RAMP)) { vmax = Math.max(vmax, 26); break; } }
+    const cap = 52 * k;
+    const want = Math.min(vmax, cap);
+    // steer: turn the velocity toward the target point; throttle: full unless too fast
+    const dvx = tx * sp - car.vx, dvz = tz * sp - car.vz;
+    const h = car.h;
+    let s = (dvx * -Math.cos(h) + dvz * Math.sin(h)) * 0.35;
+    let f = sp < want ? 1 : (sp > want + 4 ? -1 : 0.2);
+    if (Math.abs(s) > 0.6 && f > 0) f = Math.min(f, 0.8);
+    return { fwd: clamp(f, -1, 1), steer: clamp(s, -1, 1) };
   }
 
   function botStuck(tr, car) {
-    // a bot that has stopped dead (wedged on a wall) goes back to its checkpoint
-    if (Math.hypot(car.vx, car.vz) < 2) car.stuckT = (car.stuckT || 0) + 1; else car.stuckT = 0;
-    if (car.stuckT > 120) { car.stuckT = 0; respawn(tr, car); car.fallen = true; car.falls = (car.falls || 0) + 1; }
+    if (Math.hypot(car.vx, car.vz) < 1.5) car.stuckT = (car.stuckT || 0) + 1; else car.stuckT = 0;
+    if (car.stuckT > 180) { car.stuckT = 0; respawn(tr, car); car.fallen = true; car.falls = (car.falls || 0) + 1; }
   }
   function runBot(tr, skill, maxSteps) {
     const car = newCar(tr);
@@ -617,10 +504,10 @@
     return { steps: car.steps, finished: car.finished, ghost, falls, cpTimes: car.cpTimes };
   }
 
-  // ghost frame: x, y, z, qx, qy, qz, qw (recorded every 2 steps)
+  // ghost frame: x, y, z, qx, qy, qz, qw (ball spin), recorded every 2 steps
   const GS = 7;
   function ghostPush(g, car) {
-    const q = car.q || { x: 0, y: Math.sin(car.h / 2), z: 0, w: Math.cos(car.h / 2) };
+    const q = car.q;
     g.push(Math.round(car.x * 50) / 50, Math.round(car.y * 50) / 50, Math.round(car.z * 50) / 50,
       Math.round(q.x * 1000) / 1000, Math.round(q.y * 1000) / 1000, Math.round(q.z * 1000) / 1000, Math.round(q.w * 1000) / 1000);
   }
@@ -634,19 +521,21 @@
     out.x = g[a] + (g[b] - g[a]) * t;
     out.y = g[a + 1] + (g[b + 1] - g[a + 1]) * t;
     out.z = g[a + 2] + (g[b + 2] - g[a + 2]) * t;
-    let s = g[a + 3] * g[b + 3] + g[a + 4] * g[b + 4] + g[a + 5] * g[b + 5] + g[a + 6] * g[b + 6] < 0 ? -1 : 1;
-    let qx = g[a + 3] + (s * g[b + 3] - g[a + 3]) * t, qy = g[a + 4] + (s * g[b + 4] - g[a + 4]) * t;
-    let qz = g[a + 5] + (s * g[b + 5] - g[a + 5]) * t, qw = g[a + 6] + (s * g[b + 6] - g[a + 6]) * t;
+    const s = g[a + 3] * g[b + 3] + g[a + 4] * g[b + 4] + g[a + 5] * g[b + 5] + g[a + 6] * g[b + 6] < 0 ? -1 : 1;
+    const qx = g[a + 3] + (s * g[b + 3] - g[a + 3]) * t, qy = g[a + 4] + (s * g[b + 4] - g[a + 4]) * t;
+    const qz = g[a + 5] + (s * g[b + 5] - g[a + 5]) * t, qw = g[a + 6] + (s * g[b + 6] - g[a + 6]) * t;
     const m = Math.hypot(qx, qy, qz, qw) || 1;
     out.q = { x: qx / m, y: qy / m, z: qz / m, w: qw / m };
-    const q = out.q;
-    out.h = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
+    // heading from motion
+    const c = Math.min(n - 1, i + 2) * GS, p = Math.max(0, i - 1) * GS;
+    const mx = g[c] - g[p], mz = g[c + 2] - g[p + 2];
+    out.h = Math.hypot(mx, mz) > 0.05 ? Math.atan2(mx, mz) : (out.h || 0);
     out.done = steps / 2 >= n - 1;
     return out;
   }
 
-  const api = { botStuck, START, DT, TRACKS, buildTrack, buildWorld, newCar, step, respawn, botInput, runBot, ghostPush, ghostAt, GS, TUNE, WH, RIDE,
-    terrainHeight, gridSample, rng, F_GAP, F_BOOST, F_ICE, nearestGlobal, roadInfo };
+  const api = { botStuck, START, DT, TRACKS, buildTrack, newCar, step, respawn, botInput, runBot, ghostPush, ghostAt, GS, TUNE, BALL_R, WALL_R, RIM,
+    terrainHeight, gridSample, rng, F_GAP, F_BOOST, F_ICE, F_OPEN, F_RAMP, nearestGlobal, roadInfo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SIM = api;
 })(this);

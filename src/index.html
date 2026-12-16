@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Zoomline</title>
-<meta name="claude:search" content="Zoomline is a low-poly 3D time-trial racing game that runs in the browser. Drive through checkpoints to the finish across five themed tracks: meadow, canyon, snowy peaks, a neon night city and a sky road. Race your ghost car, earn medals, design your car and unlock faster records to watch their racing lines. Similar to arcade time-trial and track racers.">
+<meta name="claude:search" content="Zoomline is a low-poly 3D time-trial racing game that runs in the browser. Roll a ball through checkpoints to the finish across five themed half-pipe tracks: meadow, canyon, snowy peaks, a neon night city and a sky road. Race your ghost ball, earn medals, design your ball and unlock faster records to watch their racing lines. Similar to arcade time-trial and track racers.">
 <style>
 :root{--ink:#fff;--panel:#16163a;--panel2:#22225a;--yel:#ffd23f;--pink:#ff3e7f;--cyan:#31e8ff;--gold:#ffcf3a;--silver:#cfd8e6;--bronze:#d98a4a;--author:#4af0a0}
 *{box-sizing:border-box;min-width:0}
@@ -86,7 +86,7 @@ tr.locked td{color:#8a8fbf;font-style:italic}
 #touch.on{display:block}
 .tb{position:absolute;bottom:18px;width:84px;height:84px;border-radius:50%;background:#ffffff2a;border:3px solid #ffffff66;color:#fff;font:900 30px Arial;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none}
 .tb.on{background:#ffffff66}
-#tL{left:18px}#tR{left:118px}#tG{right:18px;width:96px;height:96px;background:#3fd46a66}#tB{right:126px;background:#ff3e3e55}#tRe{right:30px;bottom:130px;width:60px;height:60px;font-size:20px}
+#tL{left:18px}#tR{left:118px}#tG{right:18px;width:96px;height:96px;background:#3fd46a66}#tB{right:126px;background:#ff3e3e55}#tRe{right:30px;bottom:130px;width:60px;height:60px;font-size:20px}#tJ{right:234px;background:#2d7dff66}
 .fin-time{font:italic 900 64px "Arial Black",sans-serif;color:#fff;text-shadow:0 4px 0 #0007;margin:4px 0}
 .medal-big{display:inline-flex;align-items:center;gap:8px;font-weight:900;font-size:20px}
 .medal-big .m{width:34px;height:34px}
@@ -109,12 +109,12 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
   <div class="who" id="whoLine"></div>
   <div class="row"><button class="big" id="bPlay">Play</button></div>
   <div class="row" style="margin-top:14px">
-    <button class="alt" id="bGarage">Garage</button>
+    <button class="alt" id="bGarage">My Ball</button>
     <button class="alt" id="bLogin">Log in</button>
     <button class="alt" id="bSave">Save code</button>
     <button class="alt" id="bSettings">Settings</button>
   </div>
-  <p class="tiny" style="margin-top:16px">Arrow keys or WASD to drive · In the air, ↑ ↓ tip the nose and ← → turn · Shift to slide · R or Enter back to checkpoint · T restart · Space pause</p>
+  <p class="tiny" style="margin-top:16px">Arrow keys or WASD to roll · Space to jump · R or Enter back to checkpoint · T restart · Esc pause</p>
 </div></div>
 
 <div id="levels" class="screen dim"><div class="box" style="width:min(1100px,100%)">
@@ -130,7 +130,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
   <div class="row"><button class="big" id="bRace">Race</button><span class="tiny" id="vsLine"></span></div>
   <h3 style="margin-top:18px">Records</h3>
   <div id="recNote" class="note"></div>
-  <table><thead><tr><th>#</th><th>Driver</th><th>Time</th><th></th></tr></thead><tbody id="recBody"></tbody></table>
+  <table><thead><tr><th>#</th><th>Racer</th><th>Time</th><th></th></tr></thead><tbody id="recBody"></tbody></table>
 </div></div>
 
 <div id="finish" class="screen dim"><div class="box" style="text-align:center">
@@ -159,14 +159,14 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
 <div id="garage" class="screen dim"><div class="box">
   <div><canvas id="gcv" class="preview" style="width:100%;height:100%;display:block"></canvas></div>
   <div class="col">
-    <div class="row" style="justify-content:space-between"><h2>Garage</h2><button class="ghostb" id="bGarBack">Done</button></div>
-    <label>Body</label><div class="chips" id="gBody"></div>
+    <div class="row" style="justify-content:space-between"><h2>My Ball</h2><button class="ghostb" id="bGarBack">Done</button></div>
+    <label>Hat</label><div class="chips" id="gBody"></div>
     <label>Primary color</label><div class="swatches" id="gPaint"></div>
     <label>Secondary color</label><div class="swatches" id="gAccent"></div>
     <label>Pattern</label><div class="chips" id="gPat"></div>
-    <label>Rims</label><div class="swatches" id="gWheel"></div>
-    <label>Frame</label><div class="swatches" id="gFrame"></div>
-    <label for="gNum">Number</label><input id="gNum" maxlength="2" inputmode="numeric" style="width:90px">
+    <label>Hat color</label><div class="swatches" id="gWheel"></div>
+    <div class="swatches" id="gFrame" style="display:none"></div>
+    <input id="gNum" maxlength="2" inputmode="numeric" style="display:none">
   </div>
 </div></div>
 
@@ -183,7 +183,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
 
 <div id="savecode" class="screen dim"><div class="box" style="width:min(600px,100%)">
   <div class="row" style="justify-content:space-between"><h2>Save code</h2><button class="ghostb" id="bScBack">Back</button></div>
-  <p>Your best times and car in one code. Copy it somewhere safe (email it to yourself). Paste it on another computer to get your progress back.</p>
+  <p>Your best times and ball in one code. Copy it somewhere safe (email it to yourself). Paste it on another computer to get your progress back.</p>
   <pre id="scOut"></pre>
   <div class="row"><button id="bScCopy">Copy code</button></div>
   <h3 style="margin-top:16px">Load a code</h3>
@@ -211,11 +211,11 @@ textarea{width:100%;min-height:90px;font:13px monospace;background:#0d0d2a;color
   <div id="count"></div>
   <div id="banner"></div>
   <div class="hud-sp"><span id="hSp">0</span> <small>km/h</small></div>
-  <div class="hud-help" id="hHelp">R/Enter checkpoint · T restart · C camera · Space pause</div>
+  <div class="hud-help" id="hHelp">Space jump · R/Enter checkpoint · T restart · C camera · Esc pause</div>
 </div>
 <div id="touch">
   <div class="tb" id="tL">◀</div><div class="tb" id="tR">▶</div>
-  <div class="tb" id="tB">■</div><div class="tb" id="tG">▲</div><div class="tb" id="tRe">↺</div>
+  <div class="tb" id="tB">▼</div><div class="tb" id="tG">▲</div><div class="tb" id="tJ">⤒</div><div class="tb" id="tRe">↺</div>
 </div>
 <div class="toast" id="toast"></div>
 <!--THREE--><!--SIM--><!--RENDER--><!--GAME-->

@@ -35,58 +35,77 @@
   function lam(c, extra) { return new T.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, extra || {})); }
 
   // ---------- road ----------
+  // Cross-section of the channel: flat floor with curved quarter-pipe walls and a flat rim.
+  function profile(tr, open) {
+    const F = tr.hw, R = SIM.WALL_R, RIM = SIM.RIM, top = R + 0.25, pts = [];
+    if (open) {
+      pts.push([-(F + R), 0, 'edge'], [-F, 0, 'floor'], [F, 0, 'floor'], [F + R, 0, 'edge']);
+      return pts;
+    }
+    pts.push([-(F + R + RIM), top, 'rim'], [-(F + R), top, 'lip'], [-(F + R), R, 'wall']);
+    const SEG = 7;
+    for (let k = SEG - 1; k >= 0; k--) { const t = k / SEG * Math.PI / 2; pts.push([-(F + R * Math.sin(t)), R - R * Math.cos(t), 'wall']); }
+    pts.push([F, 0, 'floor']);
+    for (let k = 1; k <= SEG; k++) { const t = k / SEG * Math.PI / 2; pts.push([F + R * Math.sin(t), R - R * Math.cos(t), 'wall']); }
+    pts.push([F + R, top, 'lip'], [F + R + RIM, top, 'rim']);
+    return pts;
+  }
   function buildRoad(tr, th) {
     const pos = [], cols = [];
-    const N = tr.N, hw = tr.hw;
+    const N = tr.N;
     const C = (c) => col(c);
     const roadC = C(th.road), lineC = C(th.line), boostA = C(0xff8a1f), boostB = C(0xffd23f),
       iceC = C(th.ice || 0x9fdcff), cA = C(th.curb[0]), cB = C(th.curb[1]), under = C(th.under);
+    const wallC = C(th.road).lerp(C(0xffffff), 0.28), wallC2 = C(th.road).lerp(C(0xffffff), 0.18);
     const sideDark = C(th.under).multiplyScalar(0.8);
-    const wallC = C(th.wall || 0x2b2e3b), wallTop = C(th.wallTop || 0x4a4e60);
+    const profW = profile(tr, false), profO = profile(tr, true);
     function P(i, off, dy) {
       const h = tr.hd[i];
       return [tr.px[i] - Math.cos(h) * off, tr.py[i] + dy, tr.pz[i] + Math.sin(h) * off];
     }
-    function quad(a, b, c, d, color) { // a-b at i, c-d at i+1 ; a,c left
+    function quad(a, b, c, d, color) { // a-b at i, c-d at i+1
       pos.push(...a, ...c, ...b, ...b, ...c, ...d);
       for (let k = 0; k < 6; k++) cols.push(color.r, color.g, color.b);
     }
     for (let i = 0; i < N - 1; i++) {
       if ((tr.fl[i] & SIM.F_GAP) || (tr.fl[i + 1] & SIM.F_GAP)) continue;
       const f = tr.fl[i];
-      let surf = roadC;
-      if (f & SIM.F_BOOST) surf = (Math.floor(i / 3) % 2) ? boostA : boostB;
-      else if (f & SIM.F_ICE) surf = iceC;
+      const open = f & SIM.F_OPEN;
+      const pr = open ? profO : profW;
+      let floor = roadC;
+      if (f & SIM.F_BOOST) floor = (Math.floor(i / 3) % 2) ? boostA : boostB;
+      else if (f & SIM.F_ICE) floor = iceC;
       const curb = (Math.floor(i / 3) % 2) ? cA : cB;
-      const y = 0.06;
-      // surface: left curb, road, right curb (curbs slightly raised)
-      quad(P(i, -hw - 1.2, y + 0.12), P(i, -hw, y + 0.12), P(i + 1, -hw - 1.2, y + 0.12), P(i + 1, -hw, y + 0.12), curb);
-      quad(P(i, -hw, y), P(i, hw, y), P(i + 1, -hw, y), P(i + 1, hw, y), surf);
-      quad(P(i, hw, y + 0.12), P(i, hw + 1.2, y + 0.12), P(i + 1, hw, y + 0.12), P(i + 1, hw + 1.2, y + 0.12), curb);
+      for (let k = 0; k < pr.length - 1; k++) {
+        const p0 = pr[k], p1 = pr[k + 1];
+        let c = floor;
+        if (p0[2] === 'wall' || p1[2] === 'wall') c = (k % 2) ? wallC : wallC2;
+        if (p0[2] === 'rim' || p0[2] === 'lip' && p1[2] === 'rim') c = curb;
+        if (p0[2] === 'lip' && p1[2] === 'wall' || p0[2] === 'wall' && p1[2] === 'lip') c = curb;
+        if (p0[2] === 'edge' || p1[2] === 'edge') c = curb;
+        if (f & SIM.F_ICE && c !== curb) c = iceC;
+        quad(P(i, p0[0], p0[1] + 0.02), P(i, p1[0], p1[1] + 0.02), P(i + 1, p0[0], p0[1] + 0.02), P(i + 1, p1[0], p1[1] + 0.02), c);
+      }
       // dashed centre line
       if (!(f & (SIM.F_BOOST | SIM.F_ICE)) && (i % 8) < 4)
-        quad(P(i, -0.25, y + 0.02), P(i, 0.25, y + 0.02), P(i + 1, -0.25, y + 0.02), P(i + 1, 0.25, y + 0.02), lineC);
-      // sides and underside
-      const dep = -1.4;
-      quad(P(i, -hw - 1.2, dep), P(i, -hw - 1.2, y + 0.12), P(i + 1, -hw - 1.2, dep), P(i + 1, -hw - 1.2, y + 0.12), sideDark);
-      quad(P(i, hw + 1.2, y + 0.12), P(i, hw + 1.2, dep), P(i + 1, hw + 1.2, y + 0.12), P(i + 1, hw + 1.2, dep), sideDark);
-      quad(P(i, hw + 1.2, dep), P(i, -hw - 1.2, dep), P(i + 1, hw + 1.2, dep), P(i + 1, -hw - 1.2, dep), under);
-      // barriers
-      for (const sd of [-1, 1]) {
-        const o1 = sd * (hw + 1.2), o2 = sd * (hw + 1.7), top = y + 1.15;
-        quad(P(i, o1, y + 0.12), P(i, o1, top), P(i + 1, o1, y + 0.12), P(i + 1, o1, top), wallC);
-        quad(P(i, o1, top), P(i, o2, top), P(i + 1, o1, top), P(i + 1, o2, top), wallTop);
-        quad(P(i, o2, top), P(i, o2, dep), P(i + 1, o2, top), P(i + 1, o2, dep), sideDark);
-      }
+        quad(P(i, -0.25, 0.05), P(i, 0.25, 0.05), P(i + 1, -0.25, 0.05), P(i + 1, 0.25, 0.05), lineC);
+      // outer sides and underside
+      const L = pr[0], Rr = pr[pr.length - 1], dep = -1.2;
+      quad(P(i, L[0], dep), P(i, L[0], L[1]), P(i + 1, L[0], dep), P(i + 1, L[0], L[1]), sideDark);
+      quad(P(i, Rr[0], Rr[1]), P(i, Rr[0], dep), P(i + 1, Rr[0], Rr[1]), P(i + 1, Rr[0], dep), sideDark);
+      quad(P(i, Rr[0], dep), P(i, L[0], dep), P(i + 1, Rr[0], dep), P(i + 1, L[0], dep), under);
     }
     // end caps at gaps
     for (let i = 1; i < N; i++) {
       const g0 = tr.fl[i - 1] & SIM.F_GAP, g1 = tr.fl[i] & SIM.F_GAP;
       if (g0 === g1) continue;
       const k = g1 ? i - 1 : i;
-      const a = P(k, -hw - 1.7, 0.18), b = P(k, hw + 1.7, 0.18), c = P(k, -hw - 1.7, -1.4), d = P(k, hw + 1.7, -1.4);
-      pos.push(...a, ...b, ...c, ...b, ...d, ...c, ...a, ...c, ...b, ...b, ...c, ...d);
-      for (let q = 0; q < 12; q++) cols.push(sideDark.r, sideDark.g, sideDark.b);
+      const pr = tr.fl[k] & SIM.F_OPEN ? profO : profW;
+      for (let q = 0; q < pr.length - 1; q++) {
+        const a = P(k, pr[q][0], pr[q][1]), b = P(k, pr[q + 1][0], pr[q + 1][1]), c = P(k, pr[q][0], -1.2), d = P(k, pr[q + 1][0], -1.2);
+        pos.push(...a, ...b, ...c, ...b, ...d, ...c, ...a, ...c, ...b, ...b, ...c, ...d);
+        for (let z = 0; z < 12; z++) cols.push(sideDark.r, sideDark.g, sideDark.b);
+      }
     }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -259,7 +278,7 @@
   }
   function gate(tr, i, kind, th) {
     const g = new T.Group();
-    const hw = tr.hw + 1.6;
+    const hw = tr.hw + SIM.WALL_R + SIM.RIM + 0.9;
     const postM = lam(kind === 'cp' ? th.accent : 0x222222);
     for (const s of [-1, 1]) {
       const p = new T.Mesh(new T.BoxGeometry(1, 8, 1), postM);
@@ -315,7 +334,7 @@
       const pillarM = lam(th.under);
       for (let i = 6; i < tr.N; i += 18) {
         if (tr.fl[i] & SIM.F_GAP) continue;
-        const hgt = tr.py[i] - 1.4 - groundY;
+        const hgt = tr.py[i] - 1.2 - groundY;
         const p = new T.Mesh(new T.BoxGeometry(2.6, hgt, 2.6), pillarM);
         p.position.set(tr.px[i], groundY + hgt / 2, tr.pz[i]); p.rotation.y = tr.hd[i];
         scene.add(p);
@@ -357,7 +376,7 @@
         const o = make(); o.position.set(x, groundY, z); o.rotation.y = r() * 6; scene.add(o); n++;
       }
     };
-    const hw = tr.hw;
+    const hw = tr.hw + SIM.WALL_R;
     if (theme === 'meadow') {
       place(140, () => r() < 0.5 ? roundTree(r) : tree(r), hw + 8, 260);
       place(120, () => flower(r), hw + 4, 80);
@@ -396,167 +415,62 @@
     return scene;
   }
 
-  // ---------- cars ----------
+  // ---------- balls ----------
   const BODIES = [
-    { id: 'open', name: 'Open-wheel' }, { id: 'gt', name: 'Sports' }, { id: 'racer', name: 'Racer' }, { id: 'wedge', name: 'Wedge' }, { id: 'buggy', name: 'Buggy' },
-    { id: 'truck', name: 'Monster' }, { id: 'classic', name: 'Classic' }
+    { id: 'none', name: 'No hat' }, { id: 'cone', name: 'Party hat' }, { id: 'crown', name: 'Crown' }, { id: 'cap', name: 'Cap' },
+    { id: 'horns', name: 'Horns' }, { id: 'prop', name: 'Propeller' }, { id: 'tophat', name: 'Top hat' }
   ];
   const PAINTS = ['#ff3e3e', '#ff8a1f', '#ffd23f', '#3fd46a', '#18c7c2', '#2d7dff', '#7a4dff', '#ff4fa0', '#ffffff', '#2b2d3a', '#8a5a35', '#b7f34a'];
-  const WHEELS = ['#d8dbe2', '#1d1f27', '#ffffff', '#ffd23f', '#ff3e3e', '#2d7dff', '#ff8a1f'];
-  const FRAMES = ['#1a1c26', '#3a3d4a', '#ffffff', '#d8dbe2', '#ff3e3e', '#ffd23f', '#2d7dff'];
-  const PATTERNS = [{ id: 'solid', name: 'Solid' }, { id: 'stripe', name: 'Stripe' }, { id: 'twotone', name: 'Two-tone' }, { id: 'side', name: 'Side lines' }];
+  const WHEELS = ['#ffd23f', '#3fd46a', '#ff3e3e', '#2d7dff', '#ffffff', '#1d1f27', '#ff4fa0'];
+  const FRAMES = ['#ffffff'];
+  const PATTERNS = [{ id: 'solid', name: 'Solid' }, { id: 'stripe', name: 'Stripe' }, { id: 'twotone', name: 'Two-tone' }, { id: 'dots', name: 'Dots' }, { id: 'swirl', name: 'Swirl' }, { id: 'face', name: 'Face' }];
 
   function makeCar(design, ghost) {
-    design = Object.assign({ body: 'open', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 }, design || {});
-    const g = new T.Group();
-    const mat = (c) => ghost ? new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.38, depthWrite: false })
+    design = Object.assign({ body: 'none', paint: '#ff3e3e', accent: '#ffffff', wheel: '#ffd23f', pattern: 'stripe' }, design || {});
+    const R = SIM.BALL_R;
+    const outer = new T.Group();
+    const mat = (c) => ghost ? new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.4, depthWrite: false })
       : new T.MeshLambertMaterial({ color: c, flatShading: true });
-    const paint = mat(design.paint), accent = mat(design.accent), dark = mat(design.frame || '#1a1c26'), glass = mat('#7fd3ff'),
-      wheelM = mat('#16171d'), rim = mat(design.wheel), light = mat('#fff6c2'), tail = mat('#ff3030');
-    const box = (w, h, d, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
-    const wheels = [];
-    const wheel = (x, y, z, r, w) => {
-      const wg = new T.Group();
-      const t = new T.Mesh(new T.CylinderGeometry(r, r, w, 12), wheelM); t.rotation.z = Math.PI / 2; wg.add(t);
-      const c = new T.Mesh(new T.CylinderGeometry(r * 0.62, r * 0.62, w + 0.02, 10), rim); c.rotation.z = Math.PI / 2; wg.add(c);
-      if (!ghost) {
-        const hub = new T.Mesh(new T.CylinderGeometry(r * 0.16, r * 0.16, w + 0.06, 6), wheelM); hub.rotation.z = Math.PI / 2; wg.add(hub);
-        for (let k = 0; k < 5; k++) {
-          const sp = new T.Mesh(new T.BoxGeometry(w + 0.04, r * 0.09, r * 0.5), wheelM);
-          sp.position.set(0, Math.cos(k * Math.PI * 2 / 5) * r * 0.36, Math.sin(k * Math.PI * 2 / 5) * r * 0.36);
-          sp.rotation.x = k * Math.PI * 2 / 5 - Math.PI / 2; wg.add(sp);
-        }
-      }
-      wg.position.set(x, y, z); g.add(wg); wheels.push(wg);
-    };
-    const b = design.body;
-    const loft = (secs, m) => { // each section: [z, halfWidthBottom, halfWidthTop, yBottom, yTop]
-      const pos = [];
-      const P = (sc, i) => [[-sc[1], sc[3], sc[0]], [sc[1], sc[3], sc[0]], [sc[2], sc[4], sc[0]], [-sc[2], sc[4], sc[0]]][i];
-      const q = (A, B, C, D) => pos.push(...A, ...B, ...C, ...A, ...C, ...D);
-      for (let k = 0; k < secs.length - 1; k++) for (let i = 0; i < 4; i++)
-        q(P(secs[k], i), P(secs[k], (i + 1) % 4), P(secs[k + 1], (i + 1) % 4), P(secs[k + 1], i));
-      for (const sc of [secs[0], secs[secs.length - 1]]) q(P(sc, 0), P(sc, 1), P(sc, 2), P(sc, 3));
-      const geo = new T.BufferGeometry();
-      geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-      geo.computeVertexNormals();
-      const mm = m.clone(); mm.side = T.DoubleSide;
-      const mesh = new T.Mesh(geo, mm); g.add(mesh); return mesh;
-    };
-    const spoiler = (z, y, w) => {
-      box(w, 0.1, 0.55, accent, 0, y, z);
-      box(0.12, y - 0.6, 0.25, dark, -w * 0.32, (y + 0.6) / 2, z + 0.05); box(0.12, y - 0.6, 0.25, dark, w * 0.32, (y + 0.6) / 2, z + 0.05);
-      box(0.08, 0.35, 0.6, accent, -w / 2, y + 0.08, z); box(0.08, 0.35, 0.6, accent, w / 2, y + 0.08, z);
-    };
-    const lights = (zf, zb, y, x) => {
-      box(0.42, 0.12, 0.06, light, -x, y, zf); box(0.42, 0.12, 0.06, light, x, y, zf);
-      box(0.42, 0.12, 0.06, tail, -x, y, zb); box(0.42, 0.12, 0.06, tail, x, y, zb);
-    };
-    let wr = 0.42, wx = 0.98, wz = [1.4, -1.35], wy = 0.42, ww = 0.42;
-    if (b === 'open') {
-      // Low open-wheel wedge: long tapered body, side pods, white top stripe, exposed wheels
-      const body = [[-2.15, .55, .45, .30, .62], [-1.6, .62, .52, .26, .78], [-0.6, .62, .5, .24, .8], [0.4, .5, .36, .24, .62], [1.4, .34, .22, .26, .46], [2.3, .16, .08, .28, .34]];
-      loft(body, paint);
-      loft([[-0.95, .9, .82, .26, .56], [0.35, .9, .82, .26, .52], [0.85, .55, .5, .28, .42]], design.pattern === 'twotone' ? accent : paint);
-      loft([[-0.8, .3, .2, .76, .9], [0.05, .28, .13, .68, .82], [0.32, .2, .05, .63, .66]], mat('#1b2433'));
-      if (design.pattern !== 'solid' && design.pattern !== 'twotone') {
-        loft(body.map((q) => [q[0], .13, .13, q[4] + 0.004, q[4] + 0.022]), accent);
-      }
-      if (design.pattern === 'side') { box(0.04, 0.07, 1.6, accent, -0.91, 0.45, -0.2); box(0.04, 0.07, 1.6, accent, 0.91, 0.45, -0.2); }
-      if (design.pattern === 'twotone') loft(body.map((q) => [q[0], .13, .13, q[4] + 0.004, q[4] + 0.022]), paint);
-      box(1.15, 0.05, 0.28, dark, 0, 0.64, -2.12);            // small rear lip
-      box(0.9, 0.12, 0.05, dark, 0, 0.36, -2.17);              // diffuser
-      box(0.36, 0.08, 0.05, tail, 0, 0.5, -2.17);
-      // suspension arms out to each wheel
-      for (const z of [1.42, -1.42]) for (const sd of [-1, 1]) {
-        box(0.5, 0.04, 0.06, dark, sd * 0.76, 0.52, z + 0.1); box(0.5, 0.04, 0.06, dark, sd * 0.76, 0.4, z - 0.1);
-      }
-      wr = 0.46; wy = 0.46; wx = 1.0; wz = [1.42, -1.42]; ww = 0.48;
-    } else if (b === 'gt') {
-      const body = [[-2.25, .98, .9, .32, .82], [-1.7, 1.02, .94, .28, .86], [-0.2, 1.02, .95, .26, .8], [1.2, 1.0, .9, .26, .66], [2.0, .9, .72, .3, .5], [2.35, .75, .55, .34, .42]];
-      loft(body, paint);
-      loft([[-1.35, .78, .5, .84, 1.14], [-0.6, .84, .6, .8, 1.3], [0.45, .82, .56, .78, 1.22], [1.05, .78, .6, .66, .7]], glass);
-      loft([[-0.62, .6, .57, 1.28, 1.33], [0.38, .58, .55, 1.2, 1.25]], paint);
-      const pat = design.pattern;
-      if (pat === 'stripe') {
-        loft(body.map((q) => [q[0] + (q[0] < 0 ? -0.01 : 0.01), .3, .3, q[4] + 0.005, q[4] + 0.02]), accent);
-        loft([[-0.63, .3, .3, 1.33, 1.345], [0.39, .3, .3, 1.25, 1.265]], accent);
-      } else if (pat === 'twotone') {
-        loft(body.map((q) => [q[0] + (q[0] < 0 ? -0.01 : 0.01), q[1] + 0.015, q[1] + 0.02, q[3] - 0.01, q[3] + 0.26]), accent);
-      } else if (pat === 'side') {
-        box(0.06, 0.16, 3.9, accent, -1.02, 0.6, 0.05); box(0.06, 0.16, 3.9, accent, 1.02, 0.6, 0.05);
-        box(0.06, 0.08, 3.6, accent, -1.02, 0.45, 0.05); box(0.06, 0.08, 3.6, accent, 1.02, 0.45, 0.05);
-      }
-      // frame parts: splitter, diffuser, skirts, mirrors, ducktail
-      box(1.6, 0.08, 0.3, dark, 0, 0.3, 2.32); box(1.9, 0.18, 0.2, dark, 0, 0.33, -2.3);
-      box(0.08, 0.14, 2.4, dark, -1.04, 0.33, 0); box(0.08, 0.14, 2.4, dark, 1.04, 0.33, 0);
-      box(0.25, 0.12, 0.12, dark, -0.98, 0.95, 0.7); box(0.25, 0.12, 0.12, dark, 0.98, 0.95, 0.7);
-      box(1.85, 0.08, 0.4, dark, 0, 0.93, -2.12);
-      box(0.45, 0.1, 0.06, light, -0.55, 0.47, 2.33); box(0.45, 0.1, 0.06, light, 0.55, 0.47, 2.33);
-      box(0.55, 0.1, 0.06, tail, -0.55, 0.7, -2.27); box(0.55, 0.1, 0.06, tail, 0.55, 0.7, -2.27);
-      box(0.14, 0.14, 0.2, mat('#9aa0ad'), -0.45, 0.33, -2.42); box(0.14, 0.14, 0.2, mat('#9aa0ad'), 0.45, 0.33, -2.42);
-      wr = 0.44; wy = 0.44; wx = 1.0; wz = [1.45, -1.45]; ww = 0.4;
-    } else if (b === 'racer') {
-      loft([[-2.2, .95, .85, .3, .78], [-1.4, 1.0, .9, .25, .82], [0.4, 1.0, .88, .25, .72], [1.5, .85, .6, .28, .55], [2.3, .55, .3, .32, .42]], paint);
-      loft([[-1.1, .7, .42, .76, 1.16], [-0.2, .72, .45, .72, 1.18], [0.65, .66, .26, .68, .74]], glass);
-      loft([[-2.21, .2, .2, .79, .8], [0.4, .2, .2, .73, .74], [1.5, .2, .18, .56, .57], [2.31, .16, .12, .43, .44]], accent);
-      spoiler(-2.0, 1.2, 2.0); lights(2.31, -2.21, 0.4, 0.3);
-      box(0.08, 0.16, 3.0, accent, -1.0, 0.36, 0); box(0.08, 0.16, 3.0, accent, 1.0, 0.36, 0);
-    } else if (b === 'wedge') {
-      loft([[-2.2, 1.0, .9, .3, .95], [-1.0, 1.05, .92, .25, .95], [0.6, 1.0, .8, .25, .6], [2.3, .8, .5, .28, .34]], paint);
-      loft([[-1.3, .7, .36, .93, 1.22], [-0.3, .72, .42, .88, 1.24], [0.7, .64, .3, .6, .64]], glass);
-      box(2.12, 0.1, 0.12, accent, 0, 0.36, 2.25); box(2.0, 0.12, 0.08, tail, 0, 0.78, -2.21);
-      box(0.08, 0.25, 3.6, accent, -1.04, 0.45, 0); box(0.08, 0.25, 3.6, accent, 1.04, 0.45, 0);
-      box(0.5, 0.1, 0.06, light, -0.55, 0.36, 2.31); box(0.5, 0.1, 0.06, light, 0.55, 0.36, 2.31);
-      wx = 1.02;
-    } else if (b === 'buggy') {
-      loft([[-1.7, .72, .6, .55, 1.0], [0.9, .75, .55, .5, .92], [1.8, .5, .3, .6, .72]], paint);
-      loft([[-1.5, .55, .5, .99, 1.12], [0.2, .55, .5, .93, 1.06]], accent);
-      for (const x of [-0.6, 0.6]) { box(0.12, 1.1, 0.12, dark, x, 1.5, -0.5); box(0.12, 0.12, 1.4, dark, x, 2.05, -0.2); box(0.12, 1.15, 0.12, dark, x, 1.5, 0.5); }
-      box(1.32, 0.12, 0.12, dark, 0, 2.05, -0.9); box(1.32, 0.12, 0.12, dark, 0, 2.05, 0.5);
-      box(0.7, 0.5, 0.7, mat('#555'), 0, 1.2, -1.35);
-      lights(1.82, -1.72, 0.75, 0.3);
-      wr = 0.62; wy = 0.62; wx = 1.15; wz = [1.25, -1.25]; ww = 0.6;
-    } else if (b === 'truck') {
-      loft([[-2.1, 1.05, 1.0, .95, 1.7], [1.3, 1.05, 1.0, .95, 1.7], [2.15, 1.0, .85, 1.0, 1.5]], paint);
-      loft([[-0.7, .95, .78, 1.69, 2.45], [0.5, .95, .78, 1.69, 2.42], [1.05, .92, .74, 1.69, 1.75]], glass);
-      loft([[-0.75, .97, .8, 2.3, 2.5], [0.5, .97, .8, 2.28, 2.46]], paint);
-      box(2.2, 0.22, 4.3, accent, 0, 1.0, 0);
-      box(1.0, 0.18, 0.18, light, 0, 2.55, 0.45);
-      lights(2.16, -2.11, 1.45, 0.6);
-      wr = 0.85; wy = 0.85; wx = 1.2; wz = [1.35, -1.35]; ww = 0.75;
-    } else { // classic
-      loft([[-2.25, .92, .85, .35, .9], [-1.6, .95, .9, .32, .95], [1.6, .95, .9, .32, .92], [2.25, .9, .82, .35, .82]], paint);
-      loft([[-1.25, .82, .6, .93, 1.5], [0.4, .84, .62, .93, 1.52], [1.0, .82, .7, .9, .96]], glass);
-      loft([[-1.3, .84, .62, 1.48, 1.56], [0.4, .86, .64, 1.5, 1.58]], paint);
-      box(1.96, 0.1, 4.52, accent, 0, 0.62, 0);
-      box(1.9, 0.2, 0.2, mat('#d8dbe2'), 0, 0.4, 2.3); box(1.9, 0.2, 0.2, mat('#d8dbe2'), 0, 0.4, -2.3);
-      lights(2.26, -2.26, 0.72, 0.55);
-      wx = 0.92;
+    // the ball: a sphere with its pattern painted on a texture
+    const geo = new T.SphereGeometry(R, 40, 26);
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const x = cv.getContext('2d');
+    x.fillStyle = design.paint; x.fillRect(0, 0, 256, 128);
+    x.fillStyle = design.accent;
+    const pat = design.pattern;
+    if (pat === 'stripe') x.fillRect(0, 50, 256, 28);
+    else if (pat === 'twotone') x.fillRect(0, 0, 256, 64);
+    else if (pat === 'dots') { for (let k = 0; k < 6; k++) for (let j = 0; j < 3; j++) { x.beginPath(); x.ellipse(k * 43 + (j % 2) * 21 + 10, 26 + j * 38, 11, 9, 0, 0, 7); x.fill(); } }
+    else if (pat === 'swirl') { x.lineWidth = 16; x.strokeStyle = design.accent; x.beginPath(); for (let u = 0; u <= 256; u += 4) x.lineTo(u, 64 + Math.sin(u / 256 * Math.PI * 4) * 34); x.stroke(); }
+    else if (pat === 'face') {
+      x.fillStyle = '#16171d'; for (const ex of [52, 76]) { x.beginPath(); x.ellipse(ex, 50, 6, 10, 0, 0, 7); x.fill(); }
+      x.strokeStyle = design.accent; x.lineWidth = 6; x.beginPath(); x.arc(64, 64, 22, 0.25 * Math.PI, 0.75 * Math.PI); x.stroke();
     }
-    for (const z of wz) for (const x of [-wx, wx]) wheel(x, wy, z, wr, ww);
-    wheels.sort((p, q) => q.position.z - p.position.z); // front wheels first
-    // number decal on roof / side
-    if (!ghost && design.number !== undefined && design.number !== null && design.number !== '') {
-      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-      const x = c.getContext('2d');
-      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill();
-      x.fillStyle = '#111'; x.font = '900 38px Arial Black, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(String(design.number).slice(0, 2), 32, 35);
-      const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-      const dm = new T.MeshBasicMaterial({ map: tex, transparent: true });
-      const top = { open: 0.775, gt: 0.75, racer: 0.66, wedge: 0.97, buggy: 0.94, truck: 1.62, classic: 0.93 }[b];
-      const zz = { open: -1.45, gt: 1.5, racer: 1.0, wedge: -1.7, buggy: 0.6, truck: 1.75, classic: 1.8 }[b];
-      const ds = b === 'open' ? 0.62 : 0.9;
-      const d1 = new T.Mesh(new T.PlaneGeometry(ds, ds), dm); d1.rotation.x = -Math.PI / 2; d1.position.set(0, top + 0.01, zz);
-      g.add(d1);
-    }
-    g.userData.wheels = wheels;
-    const outer = new T.Group(); outer.add(g); outer.userData.body = g; outer.userData.wheels = wheels;
-    // blob shadow
+    const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
+    const bm = ghost ? new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.4, depthWrite: false })
+      : new T.MeshPhongMaterial({ map: tex, shininess: 60, specular: 0x444444 });
+    const body = new T.Mesh(geo, bm);
+    outer.add(body);
+    // hat stays upright and faces the way the ball rolls
+    const hat = new T.Group(); hat.position.y = R * 0.92; outer.add(hat);
+    const hc = mat(design.wheel), hd = mat('#16171d');
+    const add = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x || 0, y || 0, z || 0); hat.add(o); return o; };
+    const kind = design.body;
+    if (kind === 'cone') { add(new T.ConeGeometry(0.38, 0.9, 10), hc, 0, 0.42); add(new T.SphereGeometry(0.11, 8, 6), mat('#ffffff'), 0, 0.9); }
+    else if (kind === 'crown') {
+      add(new T.CylinderGeometry(0.42, 0.42, 0.28, 10, 1, true), hc, 0, 0.12);
+      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; add(new T.ConeGeometry(0.1, 0.28, 4), hc, Math.cos(a) * 0.38, 0.38, Math.sin(a) * 0.38); }
+    } else if (kind === 'cap') { add(new T.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), hc, 0, -0.08); add(new T.BoxGeometry(0.62, 0.05, 0.45), hc, 0, -0.06, 0.55); }
+    else if (kind === 'horns') { for (const sd of [-1, 1]) { const o = add(new T.ConeGeometry(0.13, 0.55, 8), hc, sd * 0.38, 0.12); o.rotation.z = -sd * 0.5; } }
+    else if (kind === 'prop') {
+      add(new T.SphereGeometry(0.42, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), hc, 0, -0.1);
+      add(new T.CylinderGeometry(0.03, 0.03, 0.3, 6), hd, 0, 0.35);
+      const blade = add(new T.BoxGeometry(1.0, 0.03, 0.12), mat('#ff3e3e'), 0, 0.5); hat.userData.spin = blade;
+    } else if (kind === 'tophat') { add(new T.CylinderGeometry(0.55, 0.55, 0.05, 14), hd, 0, 0); add(new T.CylinderGeometry(0.34, 0.36, 0.6, 14), hd, 0, 0.3); add(new T.CylinderGeometry(0.365, 0.365, 0.1, 14), hc, 0, 0.1); }
+    outer.userData.body = body; outer.userData.hat = hat; outer.userData.wheels = [];
     if (!ghost) {
-      const sh = new T.Mesh(new T.CircleGeometry(1.5, 12), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
-      sh.rotation.x = -Math.PI / 2; sh.scale.y = 1.6; sh.position.y = 0.08;
+      const sh = new T.Mesh(new T.CircleGeometry(1.0, 14), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
+      sh.rotation.x = -Math.PI / 2;
       outer.userData.shadow = sh;
     }
     return outer;

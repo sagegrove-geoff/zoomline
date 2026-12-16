@@ -34,8 +34,8 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { storageOK = false; return false; } }
   };
   const GUEST = 'guest';
-  const VERSION = 'v5';
-  const DEFAULT_CAR = { body: 'open', paint: '#ff3e3e', accent: '#ffffff', wheel: '#d8dbe2', frame: '#1a1c26', pattern: 'stripe', number: 7 };
+  const VERSION = 'v6';
+  const DEFAULT_CAR = { body: 'cone', paint: '#ff3e3e', accent: '#ffffff', wheel: '#3fd46a', pattern: 'stripe' };
   let DB = LS.get('zoomline.v1', null);
   if (!DB || !DB.profiles) DB = { current: null, profiles: {}, settings: {} };
   DB.settings = Object.assign({ mute: false, cam: 0, qual: 1 }, DB.settings || {});
@@ -46,7 +46,7 @@
     const k = DB.current || GUEST;
     if (!DB.profiles[k]) DB.profiles[k] = newProfile(k === GUEST ? 'Guest' : k);
     const p = DB.profiles[k];
-    if (!p.carV4) { p.car = Object.assign({}, p.car, { body: 'open' }); p.carV4 = true; }
+    if (!p.ballV6) { p.car = Object.assign({}, DEFAULT_CAR, { paint: p.car && p.car.paint || DEFAULT_CAR.paint, accent: p.car && p.car.accent || DEFAULT_CAR.accent }); p.ballV6 = true; }
     return p;
   }
   function loggedIn() { return !!DB.current; }
@@ -138,13 +138,13 @@
 
   // ---------- tracks, bots, medals ----------
   const BOTS = [
-    ['Zara Zoom', 1.0, { body: 'open', pattern: 'twotone', frame: '#1a1c26', paint: '#31e8ff', accent: '#16163a', wheel: '#ffffff', number: 1 }],
-    ['Captain Drift', 0.95, { body: 'open', paint: '#7a4dff', accent: '#ffd23f', wheel: '#ffd23f', number: 22 }],
-    ['Turbo Tilly', 0.9, { body: 'open', pattern: 'side', frame: '#ffffff', paint: '#ff4fa0', accent: '#ffffff', wheel: '#ffffff', number: 9 }],
-    ['Mo Mentum', 0.85, { body: 'open', paint: '#3fd46a', accent: '#2b2d3a', wheel: '#ffd23f', number: 4 }],
-    ['Pip Piston', 0.8, { body: 'open', pattern: 'stripe', frame: '#1a1c26', paint: '#ff8a1f', accent: '#2b2d3a', wheel: '#1d1f27', number: 12 }],
-    ['Rusty Bolt', 0.72, { body: 'open', paint: '#8a5a35', accent: '#ffd23f', wheel: '#1d1f27', number: 88 }],
-    ['Sunday Sam', 0.64, { body: 'open', paint: '#ffd23f', accent: '#ff3e3e', wheel: '#ffffff', number: 3 }]
+    ['Zara Zoom', 1.0, { body: 'crown', pattern: 'swirl', paint: '#31e8ff', accent: '#16163a', wheel: '#ffd23f' }],
+    ['Captain Roll', 0.95, { body: 'tophat', pattern: 'stripe', paint: '#7a4dff', accent: '#ffd23f', wheel: '#ffd23f' }],
+    ['Turbo Tilly', 0.9, { body: 'cone', pattern: 'dots', paint: '#ff4fa0', accent: '#ffffff', wheel: '#3fd46a' }],
+    ['Mo Mentum', 0.85, { body: 'cap', pattern: 'twotone', paint: '#3fd46a', accent: '#2b2d3a', wheel: '#2d7dff' }],
+    ['Pip Bounce', 0.8, { body: 'prop', pattern: 'face', paint: '#ff8a1f', accent: '#ffffff', wheel: '#2d7dff' }],
+    ['Rusty Bolt', 0.72, { body: 'horns', pattern: 'solid', paint: '#8a5a35', accent: '#ffd23f', wheel: '#ffffff' }],
+    ['Sunday Sam', 0.64, { body: 'none', pattern: 'face', paint: '#ffd23f', accent: '#ff3e3e', wheel: '#ffffff' }]
   ];
   const LEVELS = [];
   // Baked bot replays: Int16 frames (position deltas in 2 cm units, quaternion * 1000) kept
@@ -249,7 +249,7 @@
     if (mode === 'race' || mode === 'watch') {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (mode === 'watch' && e.code === 'Escape') { const i = race.li; toMenu(); openPre(i); return; }
-      if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Space') { pauseGame(); e.preventDefault(); return; }
+      if (e.code === 'Escape' || e.code === 'KeyP') { pauseGame(); e.preventDefault(); return; }
       if (mode === 'race') {
         if ((e.code === 'Enter' || e.code === 'KeyR') && !e.repeat) { e.preventDefault(); respawnCar(); }
         if ((e.code === 'KeyT' || e.code === 'Backspace') && !e.repeat) { e.preventDefault(); startRace(race.li, race.vs, true); }
@@ -267,11 +267,11 @@
       down: keys.ArrowDown || keys.KeyS || touch.down,
       left: keys.ArrowLeft || keys.KeyA || touch.left,
       right: keys.ArrowRight || keys.KeyD || touch.right,
-      hb: keys.ShiftLeft || keys.ShiftRight
+      jump: keys.Space || touch.jump
     };
   }
   const isTouch = ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
-  [['tL', 'left'], ['tR', 'right'], ['tG', 'up'], ['tB', 'down']].forEach(([id, k]) => {
+  [['tL', 'left'], ['tR', 'right'], ['tG', 'up'], ['tB', 'down'], ['tJ', 'jump']].forEach(([id, k]) => {
     const el = $(id);
     const on = (e) => { e.preventDefault(); touch[k] = true; el.classList.add('on'); Sound.init(); };
     const off = (e) => { e.preventDefault(); touch[k] = false; el.classList.remove('on'); };
@@ -522,7 +522,7 @@
     const c = r.car;
     if (r.waiting) {
       const i0 = readInput();
-      if (!(i0.up || i0.down || i0.left || i0.right)) return;
+      if (!(i0.up || i0.down || i0.left || i0.right || i0.jump || i0.fwd || i0.steer)) return;
       r.waiting = false; $('banner').textContent = ''; Sound.beep(880, 0.25, 'square', 0.06);
     }
     Object.assign(r.prev, { x: c.x, y: c.y, z: c.z, h: c.h, q: Object.assign({}, c.q) });
@@ -590,7 +590,7 @@
   }
 
   // ---------- camera & visuals ----------
-  const CAMS = [{ d: 5.4, h: 2.0, l: 1.0, name: 'chase' }, { d: 11, h: 4.5, l: 1.4, name: 'far' }, { d: -0.6, h: 1.25, l: 1.2, name: 'bumper' }];
+  const CAMS = [{ d: 7.5, h: 2.8, l: 0.6, name: 'chase' }, { d: 12, h: 5, l: 0.8, name: 'far' }, { d: 5, h: 1.6, l: 0.6, name: 'low' }];
   function cycleCam() { DB.settings.cam = (DB.settings.cam + 1) % CAMS.length; persist(); $('bCam').textContent = 'Camera: ' + CAMS[DB.settings.cam].name; }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camOff = new THREE.Vector3();
   let viz = { x: 0, y: 0, z: 0, h: 0 };
@@ -602,8 +602,7 @@
     const sp = Math.hypot(c.vx, c.vz);
     // camera follows travel direction when moving
     let target = c.h;
-    if (sp > 4) { const vh = Math.atan2(c.vx, c.vz); target = lerpAngle(c.h, vh, Math.min(1, (sp - 4) / 10) * 0.85); }
-    r.camH = snap ? c.h : lerpAngle(r.camH, target, 1 - Math.exp(-(dt || 0.016) * 6));
+    r.camH = snap ? c.h : lerpAngle(r.camH, target, 1 - Math.exp(-(dt || 0.016) * 9));
     const hx = Math.sin(r.camH), hz = Math.cos(r.camH);
     const want = new THREE.Vector3(viz.x - hx * C.d, viz.y + C.h, viz.z - hz * C.d);
     if (C.d < 0) { want.set(viz.x + Math.sin(viz.h) * 0.6, viz.y + C.h, viz.z + Math.cos(viz.h) * 0.6); r.camH = viz.h; }
@@ -623,26 +622,19 @@
   }
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
   // q: body rotation from the physics (or a ghost); susp: how far each wheel is pushed up
-  function poseCar(mesh, x, y, z, h, q, steer, speed, dt, susp) {
+  function poseCar(mesh, x, y, z, h, q, steer, speed, dt) {
     mesh.position.set(x, y, z);
-    if (q) mesh.quaternion.set(q.x, q.y, q.z, q.w);
-    else { mesh.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), h); }
-    const w = mesh.userData.wheels;
-    if (w) {
-      for (let k = 0; k < w.length; k++) {
-        const wh = w[k];
-        if (wh.userData.baseY === undefined) wh.userData.baseY = wh.position.y;
-        wh.position.y = wh.userData.baseY + (susp ? Math.max(-0.12, Math.min(0.3, susp[k] || 0)) : 0);
-        wh.rotation.order = 'YXZ';
-        wh.rotation.x += speed * dt / 0.46;
-        if (k < 2) wh.rotation.y = -(steer || 0) * 0.4;
-      }
+    const body = mesh.userData.body, hat = mesh.userData.hat;
+    if (body && q) body.quaternion.set(q.x, q.y, q.z, q.w);
+    if (hat) {
+      hat.rotation.y = h || 0;
+      if (hat.userData.spin) hat.userData.spin.rotation.y += dt * (6 + speed * 0.6);
     }
     const sh = mesh.userData.shadow;
     if (sh && race) {
-      const near = race.tr && SIM.roadInfo ? roadY(x, z, y) : null;
+      const near = roadY(x, z, y);
       sh.visible = near !== null && y - near < 25;
-      if (near !== null) { sh.position.set(x, near + 0.06, z); sh.rotation.z = -h; }
+      if (near !== null) { sh.position.set(x, near + 0.08, z); const k = Math.max(0.3, 1 - (y - near - SIM.BALL_R) / 12); sh.scale.set(k, k, k); }
     }
   }
   // height of the road under a point, or null when off the road (for the shadow)
@@ -662,7 +654,7 @@
       viz.q = { x: _q.x, y: _q.y, z: _q.z, w: _q.w };
     } else viz.q = c.q;
     const sp = Math.hypot(c.vx, c.vz);
-    poseCar(r.mesh, viz.x, viz.y, viz.z, viz.h, viz.q, c.steerVis, sp, dt, r.watch ? null : c.wheels);
+    poseCar(r.mesh, viz.x, viz.y, viz.z, viz.h, viz.q, c.steerVis, sp, dt);
     if (!r.watch && c.grounded && (c.drift || 0) > 0.25) addSkid(r, viz, sp);
     if (r.gmesh && r.ghost) {
       const o = SIM.ghostAt(r.ghost.ghost, r.waiting ? 0 : c.steps + alpha, {});
@@ -767,14 +759,14 @@
   function refreshGarageCar() {
     if (!gR) return;
     if (gCar) gScene.remove(gCar);
-    gCar = RENDER.makeCar(profile().car); gScene.add(gCar);
+    gCar = RENDER.makeCar(profile().car); gCar.scale.setScalar(1.7); gCar.position.y = SIM.BALL_R * 1.7; gScene.add(gCar);
   }
   function renderGarage(dt) {
     if (!gR) return;
     const cv = $('gcv'); const w = cv.clientWidth, h = cv.clientHeight;
     if (w && h && (cv.width !== Math.round(w * gR.getPixelRatio()) || cv.height !== Math.round(h * gR.getPixelRatio()))) { gR.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); gR.setSize(w, h, false); gCam.aspect = w / h; gCam.updateProjectionMatrix(); }
     if (gCar) gCar.rotation.y += dt * 0.7;
-    gCam.position.set(7.5, 4.2, 7.5); gCam.lookAt(0, 0.9, 0);
+    gCam.position.set(7.5, 4.6, 7.5); gCam.lookAt(0, 1.9, 0);
     gR.render(gScene, gCam);
   }
   function buildGarageUI() {
@@ -934,8 +926,8 @@
           const r = SIM.runBot(tr, { k }); return { name, k, car, steps: r.steps, ghost: r.ghost };
         });
         const t = (k) => bots.find((b) => b.k === k).steps;
-        const medals = { author: t(1.0), gold: Math.round(t(0.9) * 1.03), silver: Math.round(t(0.8) * 1.1), bronze: Math.round(t(0.72) * 1.3) };
-        LEVELS.push({ id: def.id + '-v5', def, tr, bots, medals });
+        const medals = { author: t(1.0), gold: Math.round(t(0.9) * 1.02), silver: Math.round(t(0.8) * 1.06), bronze: Math.round(t(0.64) * 1.15) };
+        LEVELS.push({ id: def.id + '-v6', def, tr, bots, medals });
         i++; next();
       }, 16);
     }
