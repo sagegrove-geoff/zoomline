@@ -1,0 +1,2 @@
+// made by tools/bake.js
+SS.MEDALS = {"b1":{"author":18.4,"gold":19.9,"silver":22.8,"bronze":27.5},"b2":{"author":25.2,"gold":27.2,"silver":31.1,"bronze":37.6},"b3":{"author":25,"gold":27.1,"silver":30.9,"bronze":37.4},"b4":{"author":21.3,"gold":23,"silver":26.3,"bronze":31.8},"b5":{"author":30.6,"gold":33.1,"silver":37.8,"bronze":45.7},"b6":{"author":30.9,"gold":33.5,"silver":38.2,"bronze":46.2}};
